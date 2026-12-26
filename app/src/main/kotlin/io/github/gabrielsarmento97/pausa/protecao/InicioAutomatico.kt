@@ -2,6 +2,7 @@ package io.github.gabrielsarmento97.pausa.protecao
 
 import android.app.AppOpsManager
 import android.content.Context
+import android.content.Intent
 import android.os.Process
 import android.util.Log
 
@@ -15,6 +16,9 @@ enum class InicioAutomatico {
 
     companion object {
         private const val OPERACAO = 10008
+
+        /** A lista em que o usuário liga o ajuste. Só existe no HyperOS e na MIUI. */
+        fun telaDoSistema() = Intent("miui.intent.action.OP_AUTO_START").addCategory(Intent.CATEGORY_DEFAULT)
 
         /** Não há API oficial: a operação só existe no HyperOS e o método que a consulta é interno do Android. */
         fun ler(contexto: Context): InicioAutomatico = try {

@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -34,15 +37,18 @@ import io.github.gabrielsarmento97.pausa.R
 import io.github.gabrielsarmento97.pausa.dados.AppInstalado
 import io.github.gabrielsarmento97.pausa.dominio.AppLimitado
 import io.github.gabrielsarmento97.pausa.dominio.Configuracao
+import io.github.gabrielsarmento97.pausa.protecao.EstadoProtecao
 import java.text.Normalizer
 
 /** [apps] é nulo enquanto a lista carrega e já vem na ordem em que deve aparecer. */
 @Composable
 fun TelaPrincipal(
-    servicoConectado: Boolean,
+    protecao: EstadoProtecao,
+    verificando: Boolean,
     apps: List<AppInstalado>?,
     configuracao: Configuracao,
     aoAlternar: (pacote: String, ligado: Boolean) -> Unit,
+    aoAbrirPermissoes: () -> Unit,
     aoAbrirGerais: () -> Unit,
     aoAbrirApp: (pacote: String) -> Unit,
 ) {
@@ -50,12 +56,7 @@ fun TelaPrincipal(
     Column(Modifier.safeDrawingPadding().fillMaxSize()) {
         Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-            if (!servicoConectado) {
-                Text(
-                    "Proteção inativa: ligue o Pausa nas configurações de acessibilidade.",
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+            SituacaoProtecao(protecao, verificando, aoAbrirPermissoes)
             OutlinedCard(onClick = aoAbrirGerais, Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("Tempos gerais", style = MaterialTheme.typography.bodyLarge)
@@ -78,6 +79,24 @@ fun TelaPrincipal(
                 items(encontrados, key = { it.pacote }) { app ->
                     LinhaApp(app, configuracao, aoAlternar, aoAbrirApp)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SituacaoProtecao(protecao: EstadoProtecao, verificando: Boolean, aoCorrigir: () -> Unit) {
+    when {
+        protecao.ativa -> Text("Proteção ativa", color = MaterialTheme.colorScheme.primary)
+        verificando -> Text("Verificando a proteção…")
+        else -> Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(MaterialTheme.colorScheme.errorContainer),
+        ) {
+            Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+                Text("Proteção inativa", style = MaterialTheme.typography.titleMedium)
+                Text("Falta: ${protecao.faltam.joinToString { it.nome }}")
+                Button(onClick = aoCorrigir) { Text("Corrigir") }
             }
         }
     }

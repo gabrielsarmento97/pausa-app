@@ -1,6 +1,7 @@
 package io.github.gabrielsarmento97.pausa.protecao
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -11,6 +12,7 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.getValue
@@ -55,6 +57,7 @@ class ServicoPausa : AccessibilityService() {
     override fun onServiceConnected() {
         // O sistema pode conectar de novo a mesma instância sem desligá-la antes.
         if (instancia === this) return
+        encerrarNaFalha()
         repositorio = Repositorio(this)
         relogio = RelogioAndroid(this)
         val apps = AppsInstalados(this)
@@ -67,6 +70,8 @@ class ServicoPausa : AccessibilityService() {
         estado = Motor.recuperar(repositorio.lerConfiguracao(), repositorio.lerCiclos(), relogio.agora())
         instancia = this
         Log.i(TAG, "Serviço conectado")
+        Vigia.agendar(this)
+        Avisos.retirarResolvidos(this)
 
         registerReceiver(
             receptor,
@@ -123,6 +128,20 @@ class ServicoPausa : AccessibilityService() {
         getSystemService(AudioManager::class.java).removeOnModeChangedListener(aoMudarAudio)
         janelaPopup.fechar()
         Log.i(TAG, "Serviço desconectado")
+        Avisos.conferir(this)
+    }
+
+    /**
+     * Numa falha, encerra o processo na hora, para o sistema religar o serviço. O tratamento padrão esperaria a resposta
+     * a um diálogo que fica embaixo do pop-up congelado, com o celular coberto e a proteção parada.
+     */
+    @SuppressLint("DefaultUncaughtExceptionDelegation")
+    private fun encerrarNaFalha() = Thread.setDefaultUncaughtExceptionHandler { _, falha ->
+        try {
+            Log.e(TAG, "Falha: o processo será encerrado", falha)
+        } finally {
+            Process.killProcess(Process.myPid())
+        }
     }
 
     fun processar(evento: Evento) {
