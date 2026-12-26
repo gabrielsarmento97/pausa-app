@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- canRetrieveWindowContent serve só para obter o pacote de cada janela; o conteúdo das telas não é lido. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/servico_descricao"
+    android:settingsActivity="io.github.gabrielsarmento97.pausa.ui.MainActivity" />

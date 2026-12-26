@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pausa</string>
+    <string name="servico_descricao">Permite ao Pausa saber qual app está aberto e mostrar o aviso quando o tempo acabar. O conteúdo das telas não é lido nem guardado.</string>
+</resources>
