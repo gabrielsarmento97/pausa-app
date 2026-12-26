@@ -19,6 +19,10 @@ sealed interface Evento {
     data class Tela(val ativa: Boolean) : Evento
     data class Chamada(val emCurso: Boolean) : Evento
     data class Alternar(val pacote: String, val ligado: Boolean) : Evento
+    data class DefinirGerais(val tempos: Tempos) : Evento
+
+    /** [tempos] nulo faz o app voltar a seguir os gerais. */
+    data class DefinirProprios(val pacote: String, val tempos: Tempos?) : Evento
     data class VoltarAoApp(val pacote: String) : Evento
     data class Desinstalado(val pacote: String) : Evento
 
@@ -99,6 +103,9 @@ object Motor {
         is Evento.Tela -> estado.copy(telaAtiva = evento.ativa)
         is Evento.Chamada -> estado.copy(emChamada = evento.emCurso)
         is Evento.Alternar -> alternar(estado, evento.pacote, evento.ligado)
+        // Os ciclos em andamento guardam os tempos com que começaram, então as mudanças só valem para os próximos.
+        is Evento.DefinirGerais -> estado.copy(configuracao = estado.configuracao.copy(gerais = evento.tempos))
+        is Evento.DefinirProprios -> definirProprios(estado, evento.pacote, evento.tempos)
         is Evento.VoltarAoApp ->
             if (estado.ciclos[evento.pacote] is Ciclo.Liberado) {
                 estado.copy(ciclos = estado.ciclos - evento.pacote)
@@ -119,8 +126,17 @@ object Motor {
             app.ligado && estado.ciclos[pacote] is Ciclo.EmCooldown -> app.copy(desligarAoFim = true)
             else -> app.copy(ligado = false, desligarAoFim = false)
         }
-        return estado.copy(configuracao = estado.configuracao.copy(apps = estado.configuracao.apps + (pacote to novo)))
+        return estado.comApp(novo)
     }
+
+    private fun definirProprios(estado: Estado, pacote: String, tempos: Tempos?): Estado {
+        val app = estado.configuracao.apps[pacote]
+        if (app == null && tempos == null) return estado
+        return estado.comApp((app ?: AppLimitado(pacote)).copy(tempos = tempos))
+    }
+
+    private fun Estado.comApp(app: AppLimitado) =
+        copy(configuracao = configuracao.copy(apps = configuracao.apps + (app.pacote to app)))
 
     private fun ajustarAoQueEstaNaTela(estado: Estado, agora: Momento): Estado {
         val emUso = estado.emTela.filter(estado::limitado)
@@ -134,8 +150,7 @@ object Motor {
             }
         }
         val iniciados = emUso.filter { it !in existentes }.associateWith { pacote ->
-            val tempos = estado.configuracao.apps.getValue(pacote).tempos ?: estado.configuracao.gerais
-            Ciclo.EmUso(tempos, 0, agora)
+            Ciclo.EmUso(estado.configuracao.temposDe(pacote), 0, agora)
         }
         return estado.copy(ciclos = existentes + iniciados)
     }

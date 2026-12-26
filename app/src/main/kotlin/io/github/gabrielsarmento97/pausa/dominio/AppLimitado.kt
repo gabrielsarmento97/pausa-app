@@ -1,6 +1,6 @@
 package io.github.gabrielsarmento97.pausa.dominio
 
-/** App que o usuário já ligou alguma vez. Os que não têm registro são ignorados. */
+/** App que o usuário já ligou ou personalizou alguma vez. Os que não têm registro são ignorados. */
 data class AppLimitado(
     val pacote: String,
     val ligado: Boolean = false,
@@ -13,4 +13,7 @@ data class AppLimitado(
 data class Configuracao(
     val gerais: Tempos = Tempos.PADRAO,
     val apps: Map<String, AppLimitado> = emptyMap(),
-)
+) {
+    /** Os tempos que o próximo ciclo do app vai usar. */
+    fun temposDe(pacote: String) = apps[pacote]?.tempos ?: gerais
+}

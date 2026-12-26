@@ -14,5 +14,8 @@ data class Tempos(val limiteMin: Int, val cooldownMin: Int) {
         val FAIXA_LIMITE = 1..180
         val FAIXA_COOLDOWN = 1..1440
         val PADRAO = Tempos(limiteMin = 5, cooldownMin = 15)
+
+        /** Nulo se o texto não for um número inteiro dentro da [faixa]. */
+        fun lerMinutos(texto: String, faixa: IntRange): Int? = texto.trim().toIntOrNull()?.takeIf { it in faixa }
     }
 }

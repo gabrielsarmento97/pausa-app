@@ -1,6 +1,7 @@
 package io.github.gabrielsarmento97.pausa.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,22 +13,22 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.gabrielsarmento97.pausa.R
 import io.github.gabrielsarmento97.pausa.dados.AppInstalado
@@ -35,13 +36,15 @@ import io.github.gabrielsarmento97.pausa.dominio.AppLimitado
 import io.github.gabrielsarmento97.pausa.dominio.Configuracao
 import java.text.Normalizer
 
-/** [apps] é nulo enquanto a lista carrega. */
+/** [apps] é nulo enquanto a lista carrega e já vem na ordem em que deve aparecer. */
 @Composable
 fun TelaPrincipal(
     servicoConectado: Boolean,
     apps: List<AppInstalado>?,
     configuracao: Configuracao,
     aoAlternar: (pacote: String, ligado: Boolean) -> Unit,
+    aoAbrirGerais: () -> Unit,
+    aoAbrirApp: (pacote: String) -> Unit,
 ) {
     var busca by rememberSaveable { mutableStateOf("") }
     Column(Modifier.safeDrawingPadding().fillMaxSize()) {
@@ -52,6 +55,12 @@ fun TelaPrincipal(
                     "Proteção inativa: ligue o Pausa nas configurações de acessibilidade.",
                     color = MaterialTheme.colorScheme.error,
                 )
+            }
+            OutlinedCard(onClick = aoAbrirGerais, Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Tempos gerais", style = MaterialTheme.typography.bodyLarge)
+                    Text(configuracao.gerais.descricao(), style = MaterialTheme.typography.bodySmall)
+                }
             }
             OutlinedTextField(
                 value = busca,
@@ -64,12 +73,10 @@ fun TelaPrincipal(
         if (apps == null) {
             Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         } else {
-            // A ordem só muda quando a lista é recarregada, para a linha não fugir do dedo ao ser ligada.
-            val ordenados = remember(apps) { apps.sortedByDescending { configuracao.apps[it.pacote].marcado } }
-            val encontrados = ordenados.filter { busca.simplificada() in it.nome.simplificada() }
+            val encontrados = apps.filter { busca.simplificada() in it.nome.simplificada() }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(encontrados, key = { it.pacote }) { app ->
-                    LinhaApp(app, configuracao.apps[app.pacote], aoAlternar)
+                    LinhaApp(app, configuracao, aoAlternar, aoAbrirApp)
                 }
             }
         }
@@ -77,11 +84,17 @@ fun TelaPrincipal(
 }
 
 @Composable
-private fun LinhaApp(app: AppInstalado, limitado: AppLimitado?, aoAlternar: (String, Boolean) -> Unit) {
+private fun LinhaApp(
+    app: AppInstalado,
+    configuracao: Configuracao,
+    aoAlternar: (String, Boolean) -> Unit,
+    aoAbrir: (String) -> Unit,
+) {
+    val limitado = configuracao.apps[app.pacote]
     Row(
         Modifier
             .fillMaxWidth()
-            .toggleable(limitado.marcado, role = Role.Switch) { aoAlternar(app.pacote, it) }
+            .clickable(onClickLabel = "Ajustar os tempos") { aoAbrir(app.pacote) }
             .padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -89,6 +102,10 @@ private fun LinhaApp(app: AppInstalado, limitado: AppLimitado?, aoAlternar: (Str
         Image(app.icone, contentDescription = null, Modifier.size(40.dp))
         Column(Modifier.weight(1f)) {
             Text(app.nome, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                configuracao.temposDe(app.pacote).descricao() + if (limitado?.tempos != null) " (próprios)" else "",
+                style = MaterialTheme.typography.bodySmall,
+            )
             if (limitado?.desligarAoFim == true) {
                 Text(
                     "Será desligado ao fim do cooldown",
@@ -97,12 +114,16 @@ private fun LinhaApp(app: AppInstalado, limitado: AppLimitado?, aoAlternar: (Str
                 )
             }
         }
-        Switch(checked = limitado.marcado, onCheckedChange = null)
+        Switch(
+            checked = limitado.marcado,
+            onCheckedChange = { aoAlternar(app.pacote, it) },
+            Modifier.semantics { contentDescription = "Limitar ${app.nome}" },
+        )
     }
 }
 
 /** O que a chave mostra: desligar durante o cooldown já aparece como desligado. */
-private val AppLimitado?.marcado get() = this != null && ligado && !desligarAoFim
+val AppLimitado?.marcado get() = this != null && ligado && !desligarAoFim
 
 private fun String.simplificada() =
     Normalizer.normalize(trim(), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase()
