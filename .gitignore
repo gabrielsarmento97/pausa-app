@@ -1,0 +1,26 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+.kotlin/
+captures/
+.idea/
+*.iml
+
+# Entrega e assinatura
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
+
+# Configuração pessoal do ambiente de desenvolvimento
+.claude/*
+.specify/*
+specs/*
+LEIA-ME.md
+ambiente.sh
+PROGRESSO.md
+CLAUDE.md
+AGENTS.md
+*.docx
