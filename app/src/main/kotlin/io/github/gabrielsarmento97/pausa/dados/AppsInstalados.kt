@@ -1,5 +1,6 @@
 package io.github.gabrielsarmento97.pausa.dados
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -45,6 +46,14 @@ class AppsInstalados(private val contexto: Context) {
     fun instalado(pacote: String): Boolean = try {
         pacotes.getPackageInfo(pacote, 0)
         true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    /** Sem o microfone, um app não pode ser a tela de uma chamada. */
+    fun usaMicrofone(pacote: String): Boolean = try {
+        pacotes.getPackageInfo(pacote, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions.orEmpty().contains(Manifest.permission.RECORD_AUDIO)
     } catch (_: PackageManager.NameNotFoundException) {
         false
     }

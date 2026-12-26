@@ -27,7 +27,7 @@ fun TelaPermissoes(
     verificando: Boolean,
     aoAbrirAjuste: (Exigencia) -> Unit,
     aoAbrirInformacoes: () -> Unit,
-    aoConfirmarInicioAutomatico: () -> Unit,
+    aoConfirmar: (Exigencia) -> Unit,
     aoFechar: () -> Unit,
 ) {
     Column(
@@ -55,7 +55,7 @@ fun TelaPermissoes(
                     !falta -> "Concedido"
                     item == Exigencia.ACESSIBILIDADE && verificando -> "Verificando…"
                     item == Exigencia.ACESSIBILIDADE && protecao.ligadoSemConectar -> "Ligado, mas parado"
-                    item == Exigencia.INICIO_AUTOMATICO && protecao.inicioAutomaticoIlegivel -> "Não foi possível verificar"
+                    item in protecao.ilegiveis -> "Não foi possível verificar"
                     else -> "Falta conceder"
                 },
                 falta = falta,
@@ -65,12 +65,19 @@ fun TelaPermissoes(
                         AjudaAcessibilidade(protecao.ligadoSemConectar, aoAbrirInformacoes)
                     }
                     Exigencia.INICIO_AUTOMATICO -> Text("Na lista que abrir, ligue o Pausa.")
+                    Exigencia.CADEADO -> Text("Nos recentes, segure o cartão do Pausa e toque no cadeado.")
                     Exigencia.BATERIA -> Text("Se abrir uma lista de opções, escolha \"Nenhuma restrição\".")
+                    Exigencia.TELEFONE -> Text(
+                        "O sistema vai falar em gerenciar e fazer chamadas, mas o Pausa só verifica se há uma ligação.",
+                    )
                     Exigencia.NOTIFICACOES -> Unit
                 }
-                Button(onClick = { aoAbrirAjuste(item) }) { Text(item.acao()) }
-                if (item == Exigencia.INICIO_AUTOMATICO && protecao.inicioAutomaticoIlegivel) {
-                    OutlinedButton(onClick = aoConfirmarInicioAutomatico) { Text("Já liguei") }
+                // É o serviço que abre os recentes.
+                if (item != Exigencia.CADEADO || Exigencia.ACESSIBILIDADE !in protecao.faltam) {
+                    Button(onClick = { aoAbrirAjuste(item) }) { Text(item.acao()) }
+                }
+                if (item in protecao.ilegiveis) {
+                    OutlinedButton(onClick = { aoConfirmar(item) }) { Text("Já liguei") }
                 }
             }
         }
@@ -129,13 +136,18 @@ private fun Exigencia.motivo() = when (this) {
     Exigencia.ACESSIBILIDADE ->
         "Para saber qual app está aberto e mostrar o aviso quando o tempo acabar. O conteúdo das telas não é lido."
     Exigencia.INICIO_AUTOMATICO -> "Para o Pausa voltar sozinho se o sistema o encerrar."
+    Exigencia.CADEADO -> "Para a proteção não parar quando você limpar os apps recentes."
     Exigencia.BATERIA -> "Para o Pausa não ser encerrado em segundo plano."
+    Exigencia.TELEFONE ->
+        "Para o Pausa sair da frente quando você receber uma ligação. O número e o contato não são lidos."
     Exigencia.NOTIFICACOES -> "Para avisar se a proteção parar."
 }
 
 private fun Exigencia.acao() = when (this) {
     Exigencia.ACESSIBILIDADE -> "Abrir acessibilidade"
     Exigencia.INICIO_AUTOMATICO -> "Abrir início automático"
+    Exigencia.CADEADO -> "Abrir recentes"
     Exigencia.BATERIA -> "Liberar bateria"
+    Exigencia.TELEFONE -> "Permitir telefone"
     Exigencia.NOTIFICACOES -> "Permitir notificações"
 }

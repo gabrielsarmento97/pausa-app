@@ -1,5 +1,6 @@
 package io.github.gabrielsarmento97.pausa.protecao
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
@@ -7,12 +8,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
+import android.telecom.TelecomManager
+import android.telephony.TelephonyManager
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.getValue
@@ -37,11 +41,19 @@ class ServicoPausa : AccessibilityService() {
     private val aoRelerJanelas = Runnable { lerJanelas() }
     private var releituras = 0
 
+    private lateinit var apps: AppsInstalados
     private lateinit var repositorio: Repositorio
     private lateinit var relogio: RelogioAndroid
     private lateinit var janelaPopup: JanelaPopup
 
-    private val aoMudarAudio = AudioManager.OnModeChangedListener { modo -> processar(Evento.Chamada(emChamada(modo))) }
+    /** Nem toda chamada muda o áudio: com o celular no silencioso, uma ligação tocando não muda (research.md, R5). */
+    private var chamadaNoAudio = false
+    private var chamadaNoTelefone = false
+
+    private val aoMudarAudio = AudioManager.OnModeChangedListener { modo ->
+        chamadaNoAudio = emChamada(modo)
+        reverPopup()
+    }
 
     private val receptor = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -49,6 +61,11 @@ class ServicoPausa : AccessibilityService() {
                 Intent.ACTION_SHUTDOWN -> processar(Evento.Desligando)
                 Intent.ACTION_PACKAGE_FULLY_REMOVED ->
                     intent.data?.schemeSpecificPart?.let { processar(Evento.Desinstalado(it)) }
+                TelephonyManager.ACTION_PHONE_STATE_CHANGED -> {
+                    chamadaNoTelefone = intent.getStringExtra(TelephonyManager.EXTRA_STATE) !=
+                        TelephonyManager.EXTRA_STATE_IDLE
+                    reverPopup()
+                }
                 else -> lerTela()
             }
         }
@@ -60,11 +77,11 @@ class ServicoPausa : AccessibilityService() {
         encerrarNaFalha()
         repositorio = Repositorio(this)
         relogio = RelogioAndroid(this)
-        val apps = AppsInstalados(this)
+        apps = AppsInstalados(this)
         janelaPopup = JanelaPopup(
             contexto = this,
             nomeDoApp = apps::nome,
-            aoSair = { performGlobalAction(GLOBAL_ACTION_HOME) },
+            aoSair = ::irParaInicio,
             aoVoltar = { processar(Evento.VoltarAoApp(it)) },
         )
         estado = Motor.recuperar(repositorio.lerConfiguracao(), repositorio.lerCiclos(), relogio.agora())
@@ -80,6 +97,8 @@ class ServicoPausa : AccessibilityService() {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_USER_PRESENT)
                 addAction(Intent.ACTION_SHUTDOWN)
+                // Só chega depois de concedida a permissão de telefone, mesmo que isso ocorra com o serviço já ligado.
+                addAction(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
             },
         )
         registerReceiver(
@@ -91,7 +110,9 @@ class ServicoPausa : AccessibilityService() {
 
         // O que foi desinstalado sem o serviço por perto.
         estado.configuracao.apps.keys.filterNot(apps::instalado).forEach { processar(Evento.Desinstalado(it)) }
-        processar(Evento.Chamada(emChamada(audio.mode)))
+        chamadaNoAudio = emChamada(audio.mode)
+        chamadaNoTelefone = ligacaoEmCurso()
+        reverPopup()
         lerTela()
         // Grava também o que mudou na recuperação.
         gravar(anterior = null, imediato = false)
@@ -149,8 +170,12 @@ class ServicoPausa : AccessibilityService() {
         val resultado = Motor.processar(anterior, evento, relogio.agora())
         estado = resultado.estado
         gravar(anterior, imediato = evento == Evento.Desligando)
-        janelaPopup.atualizar(resultado.popup)
-        agendar(resultado.popup, resultado.prazoMs)
+        val emChamada = chamadaNoAudio || chamadaNoTelefone
+        val popup = resultado.popup.takeUnless { emChamada }
+        janelaPopup.atualizar(popup)
+        // O pop-up esconderia a chamada: em vez de cobrir o app, sai dele.
+        if (emChamada && resultado.popup != null && !podeSerATelaDaChamada(resultado.popup.pacote)) irParaInicio()
+        agendar(popup, resultado.prazoMs)
     }
 
     private fun gravar(anterior: Estado?, imediato: Boolean) {
@@ -191,6 +216,26 @@ class ServicoPausa : AccessibilityService() {
                 }
         }
     }
+
+    fun abrirRecentes() {
+        performGlobalAction(GLOBAL_ACTION_RECENTS)
+    }
+
+    private fun irParaInicio() {
+        performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    /** A chamada só muda o que fazer com o app bloqueado: a contagem e o cooldown seguem. */
+    private fun reverPopup() = processar(Evento.Prazo)
+
+    /** Numa chamada de app, como a do WhatsApp, sair do próprio app esconderia os botões de atender e desligar. */
+    private fun podeSerATelaDaChamada(pacote: String) =
+        chamadaNoAudio && !chamadaNoTelefone && apps.usaMicrofone(pacote)
+
+    /** Para quando o serviço conecta no meio de uma ligação. */
+    private fun ligacaoEmCurso() =
+        checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
+            getSystemService(TelecomManager::class.java).isInCall
 
     /** Inclui chamada tocando e as de apps como o WhatsApp. */
     private fun emChamada(modoDeAudio: Int) = modoDeAudio > AudioManager.MODE_NORMAL

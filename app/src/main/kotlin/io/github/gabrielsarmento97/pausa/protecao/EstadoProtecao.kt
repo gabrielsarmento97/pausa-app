@@ -1,7 +1,9 @@
 package io.github.gabrielsarmento97.pausa.protecao
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.edit
@@ -10,7 +12,9 @@ import androidx.core.content.edit
 enum class Exigencia(val nome: String) {
     ACESSIBILIDADE("Acessibilidade"),
     INICIO_AUTOMATICO("Início automático"),
+    CADEADO("Cadeado nos recentes"),
     BATERIA("Bateria sem restrições"),
+    TELEFONE("Telefone"),
     NOTIFICACOES("Notificações"),
 }
 
@@ -21,44 +25,61 @@ data class EstadoProtecao(
     val exigencias: List<Exigencia>,
     /** Ligado nas configurações sem estar conectado: iniciando ou, se durar, parado (research.md, R3). */
     val ligadoSemConectar: Boolean,
-    /** O ajuste não pôde ser lido: só o usuário sabe se está ligado. */
-    val inicioAutomaticoIlegivel: Boolean,
+    /** Ajustes que não puderam ser lidos: só o usuário sabe se estão ligados. */
+    val ilegiveis: Set<Exigencia>,
 ) {
     val ativa get() = faltam.isEmpty()
 
     companion object {
-        private const val CONFIRMADO = "inicio_automatico_confirmado"
-
         fun ler(contexto: Context): EstadoProtecao {
             val conectado = ServicoPausa.instancia != null
-            val temInicioAutomatico =
+            val temHyperOs =
                 InicioAutomatico.telaDoSistema().resolveActivity(contexto.packageManager) != null
-            val inicio = InicioAutomatico.ler(contexto)
-            val inicioLigado = when (inicio) {
+            val inicio = when (InicioAutomatico.ler(contexto)) {
                 InicioAutomatico.LIGADO -> true
                 InicioAutomatico.DESLIGADO -> false
-                InicioAutomatico.DESCONHECIDO -> preferencias(contexto).getBoolean(CONFIRMADO, false)
+                InicioAutomatico.DESCONHECIDO -> null
             }
+            val cadeado = Cadeado.ligado(contexto)
             val energia = contexto.getSystemService(PowerManager::class.java)
-            val exigencias = Exigencia.entries.filter { it != Exigencia.INICIO_AUTOMATICO || temInicioAutomatico }
+            val temTelefone = contexto.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+            val exigencias = Exigencia.entries.filter {
+                when (it) {
+                    Exigencia.INICIO_AUTOMATICO, Exigencia.CADEADO -> temHyperOs
+                    Exigencia.TELEFONE -> temTelefone
+                    else -> true
+                }
+            }
             return EstadoProtecao(
                 faltam = exigencias.filterNot {
                     when (it) {
                         Exigencia.ACESSIBILIDADE -> conectado
-                        Exigencia.INICIO_AUTOMATICO -> inicioLigado
+                        Exigencia.INICIO_AUTOMATICO -> inicio ?: confirmado(contexto, it)
+                        Exigencia.CADEADO -> cadeado ?: confirmado(contexto, it)
                         Exigencia.BATERIA -> energia.isIgnoringBatteryOptimizations(contexto.packageName)
+                        Exigencia.TELEFONE ->
+                            contexto.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) ==
+                                PackageManager.PERMISSION_GRANTED
                         Exigencia.NOTIFICACOES -> Avisos.permitidos(contexto)
                     }
                 }.toSet(),
                 exigencias = exigencias,
                 ligadoSemConectar = !conectado && constaLigado(contexto),
-                inicioAutomaticoIlegivel = inicio == InicioAutomatico.DESCONHECIDO,
+                ilegiveis = buildSet {
+                    if (inicio == null) add(Exigencia.INICIO_AUTOMATICO)
+                    if (cadeado == null) add(Exigencia.CADEADO)
+                },
             )
         }
 
         /** Usado só quando o ajuste não pode ser lido. */
-        fun confirmarInicioAutomatico(contexto: Context) =
-            preferencias(contexto).edit { putBoolean(CONFIRMADO, true) }
+        fun confirmar(contexto: Context, item: Exigencia) =
+            preferencias(contexto).edit { putBoolean(chaveConfirmado(item), true) }
+
+        private fun confirmado(contexto: Context, item: Exigencia) =
+            preferencias(contexto).getBoolean(chaveConfirmado(item), false)
+
+        private fun chaveConfirmado(item: Exigencia) = "confirmado_${item.name}"
 
         private fun constaLigado(contexto: Context): Boolean {
             val servico = ComponentName(contexto, ServicoPausa::class.java)

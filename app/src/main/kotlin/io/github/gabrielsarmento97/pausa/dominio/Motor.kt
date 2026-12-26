@@ -6,7 +6,6 @@ data class Estado(
     val visiveis: Set<String> = emptySet(),
     /** Tela ligada e desbloqueada. */
     val telaAtiva: Boolean = false,
-    val emChamada: Boolean = false,
 ) {
     /** Com a tela apagada ou bloqueada não há uso, mesmo que o app continue aberto. */
     val emTela get() = if (telaAtiva) visiveis else emptySet()
@@ -17,7 +16,6 @@ data class Estado(
 sealed interface Evento {
     data class Visiveis(val pacotes: Set<String>) : Evento
     data class Tela(val ativa: Boolean) : Evento
-    data class Chamada(val emCurso: Boolean) : Evento
     data class Alternar(val pacote: String, val ligado: Boolean) : Evento
     data class DefinirGerais(val tempos: Tempos) : Evento
 
@@ -101,7 +99,6 @@ object Motor {
     private fun aplicar(estado: Estado, evento: Evento): Estado = when (evento) {
         is Evento.Visiveis -> estado.copy(visiveis = evento.pacotes)
         is Evento.Tela -> estado.copy(telaAtiva = evento.ativa)
-        is Evento.Chamada -> estado.copy(emChamada = evento.emCurso)
         is Evento.Alternar -> alternar(estado, evento.pacote, evento.ligado)
         // Os ciclos em andamento guardam os tempos com que começaram, então as mudanças só valem para os próximos.
         is Evento.DefinirGerais -> estado.copy(configuracao = estado.configuracao.copy(gerais = evento.tempos))
@@ -181,7 +178,6 @@ object Motor {
     private fun podeTrocar(desde: Momento, agora: Momento) = agora.redeMs != null || desde.redeMs == null
 
     private fun popup(estado: Estado, agora: Momento): Popup? {
-        if (estado.emChamada) return null
         val naTela = estado.ciclos.filterKeys { it in estado.emTela }
         return naTela
             .mapNotNull { (pacote, ciclo) ->

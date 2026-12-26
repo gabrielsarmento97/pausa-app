@@ -1,8 +1,6 @@
 package io.github.gabrielsarmento97.pausa.dominio
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MotorRecuperacaoTest {
@@ -111,28 +109,5 @@ class MotorRecuperacaoTest {
         s.mostrar(A)
 
         assertEquals(3 * MINUTO, s.usadoMs(A))
-    }
-
-    @Test
-    fun `chamada suspende o popup e o cooldown segue`() {
-        esgotar()
-        s.evento(Evento.Chamada(emCurso = true))
-        assertNull(s.popup)
-        s.usar(3 * MINUTO)
-        s.evento(Evento.Chamada(emCurso = false))
-
-        assertEquals(Popup.Cooldown(A, 12 * MINUTO), s.popup)
-    }
-
-    @Test
-    fun `uso durante a chamada conta e o popup aparece ao fim dela`() {
-        s.mostrar(A)
-        s.evento(Evento.Chamada(emCurso = true))
-        s.usar(6 * MINUTO)
-        assertNull(s.popup)
-        assertTrue(s.ciclo(A) is Ciclo.EmCooldown)
-        s.evento(Evento.Chamada(emCurso = false))
-
-        assertEquals(Popup.Cooldown(A, 14 * MINUTO), s.popup)
     }
 }

@@ -60,10 +60,13 @@ class MainActivity : ComponentActivity() {
     private var conferencias by mutableIntStateOf(0)
     private var permissoesAbertas by mutableStateOf(false)
 
+    private var permissaoPedida = ""
     private var podiaExplicar = false
-    private val pedidoNotificacoes = registerForActivityResult(ActivityResultContracts.RequestPermission()) { aceito ->
+    private val pedidoPermissao = registerForActivityResult(ActivityResultContracts.RequestPermission()) { aceito ->
         // Recusado sem explicação possível antes nem depois: o sistema nem mostrou o pedido.
-        if (!aceito && !podiaExplicar && !podeExplicarNotificacoes()) abrirAjustesDeNotificacao()
+        if (!aceito && !podiaExplicar && !shouldShowRequestPermissionRationale(permissaoPedida)) {
+            abrirAjustesDe(permissaoPedida)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -134,10 +137,10 @@ class MainActivity : ComponentActivity() {
             permissoesAbertas -> TelaPermissoes(
                 protecao = protecao,
                 verificando = verificando,
-                aoAbrirAjuste = ::abrirAjuste,
+                aoAbrirAjuste = { abrirAjuste(it) },
                 aoAbrirInformacoes = { abrir(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, esteApp())) },
-                aoConfirmarInicioAutomatico = {
-                    EstadoProtecao.confirmarInicioAutomatico(this)
+                aoConfirmar = {
+                    EstadoProtecao.confirmar(this, it)
                     conferencias++
                 },
                 aoFechar = { permissoesAbertas = false },
@@ -193,11 +196,14 @@ class MainActivity : ComponentActivity() {
         if (intent.action == VER_PERMISSOES) permissoesAbertas = true
     }
 
-    private fun abrirAjuste(item: Exigencia) = when (item) {
+    private fun abrirAjuste(item: Exigencia): Unit? = when (item) {
         Exigencia.ACESSIBILIDADE -> abrir(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         Exigencia.INICIO_AUTOMATICO -> abrir(InicioAutomatico.telaDoSistema())
+        // Não há tela de ajuste: o cadeado fica no cartão do app.
+        Exigencia.CADEADO -> ServicoPausa.instancia?.abrirRecentes()
         Exigencia.BATERIA -> pedirBateria()
-        Exigencia.NOTIFICACOES -> pedirNotificacoes()
+        Exigencia.TELEFONE -> pedir(Manifest.permission.READ_PHONE_STATE)
+        Exigencia.NOTIFICACOES -> pedir(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     // A restrição do lint é uma política da Play Store, onde este app não é publicado.
@@ -212,22 +218,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun pedirNotificacoes() {
-        val podePedir = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        if (podePedir) {
-            podiaExplicar = podeExplicarNotificacoes()
-            pedidoNotificacoes.launch(Manifest.permission.POST_NOTIFICATIONS)
+    private fun pedir(permissao: String) {
+        // Notificações só viraram permissão no Android 13; antes, e com só a categoria desligada, o ajuste é na tela.
+        val podePedir = permissao != Manifest.permission.POST_NOTIFICATIONS ||
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        if (podePedir && checkSelfPermission(permissao) != PackageManager.PERMISSION_GRANTED) {
+            permissaoPedida = permissao
+            podiaExplicar = shouldShowRequestPermissionRationale(permissao)
+            pedidoPermissao.launch(permissao)
         } else {
-            abrirAjustesDeNotificacao()
+            abrirAjustesDe(permissao)
         }
     }
 
-    private fun podeExplicarNotificacoes() =
-        shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
-
-    private fun abrirAjustesDeNotificacao() = abrir(
-        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+    private fun abrirAjustesDe(permissao: String) = abrir(
+        if (permissao == Manifest.permission.POST_NOTIFICATIONS) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, esteApp())
+        },
     )
 
     private fun esteApp() = Uri.fromParts("package", packageName, null)
