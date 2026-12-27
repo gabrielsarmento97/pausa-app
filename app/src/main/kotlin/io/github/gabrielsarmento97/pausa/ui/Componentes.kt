@@ -1,5 +1,7 @@
 package io.github.gabrielsarmento97.pausa.ui
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,10 +41,12 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -198,6 +202,30 @@ private fun Botao(
             maiusculas = true,
             alinhamento = TextAlign.Center,
         )
+    }
+}
+
+/** Botão secundário quadrado; [descricao] diz ao leitor de tela o que o toque faz. */
+@Composable
+fun BotaoIcone(
+    @DrawableRes icone: Int,
+    descricao: String,
+    aoTocar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cores = LocalCores.current
+    val toques = remember { MutableInteractionSource() }
+    val apertado by toques.collectIsPressedAsState()
+    Box(
+        modifier
+            .size(TOQUE_MINIMO)
+            .clickable(toques, indication = null, role = Role.Button, onClick = aoTocar)
+            .sombraQueAfunda(cores.tinta, SOMBRA_BOTAO) { apertado }
+            .background(cores.fundo)
+            .border(BORDA, cores.tinta),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(painterResource(icone), descricao, Modifier.size(24.dp), colorFilter = ColorFilter.tint(cores.tinta))
     }
 }
 

@@ -6,12 +6,16 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Resources
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,12 +34,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.gabrielsarmento97.pausa.R
+import io.github.gabrielsarmento97.pausa.dados.Aparencia
 import io.github.gabrielsarmento97.pausa.dados.AppInstalado
 import io.github.gabrielsarmento97.pausa.dados.AppsInstalados
 import io.github.gabrielsarmento97.pausa.dados.RelogioAndroid
 import io.github.gabrielsarmento97.pausa.dados.Repositorio
+import io.github.gabrielsarmento97.pausa.dados.Tema
 import io.github.gabrielsarmento97.pausa.dominio.Estado
 import io.github.gabrielsarmento97.pausa.dominio.Evento
 import io.github.gabrielsarmento97.pausa.dominio.Motor
@@ -69,10 +78,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * O enableEdgeToEdge reaplica sozinho o estilo da primeira chamada quando o tema do celular muda. Por isso ele é um
+     * só e consulta a escolha a cada vez. As cores só valeriam antes do Android 10.
+     */
+    private val barras = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { recursos ->
+        Aparencia.escuro(recursos.configuration.isNightModeActive)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        Aparencia.carregar(this)
+        definirAbertura()
+        vestirJanela()
         setContent {
+            val escuro = temaEscuro()
+            // O sistema não recria a tela quando o tema do celular muda (configChanges, no manifesto).
+            DisposableEffect(escuro) {
+                vestirJanela()
+                onDispose {}
+            }
             val servico = ServicoPausa.instancia
             LaunchedEffect(servico) { if (servico == null) lerGravado() }
             var apps by remember { mutableStateOf<List<AppInstalado>?>(null) }
@@ -105,9 +130,9 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(conferencias, verificando) {
                 if (!protecao.ativa && !verificando) permissoesAbertas = true
             }
-            TemaPausa {
+            TemaPausa(escuro) {
                 Box(Modifier.fillMaxSize().background(LocalCores.current.fundo)) {
-                    Telas(protecao, verificando, apps, servico?.estado ?: estadoGravado)
+                    Telas(protecao, verificando, apps, servico?.estado ?: estadoGravado, escuro)
                 }
             }
         }
@@ -119,6 +144,7 @@ class MainActivity : ComponentActivity() {
         verificando: Boolean,
         apps: List<AppInstalado>?,
         estado: Estado,
+        escuro: Boolean,
     ) {
         val configuracao = estado.configuracao
         // Pacote do app com a tela de tempos aberta, [GERAIS] ou nulo na tela principal.
@@ -171,6 +197,11 @@ class MainActivity : ComponentActivity() {
                     apps = ordenados,
                     estado = estado,
                     agora = relogio::agora,
+                    temaEscuro = escuro,
+                    aoTrocarTema = {
+                        Aparencia.escolher(this, if (escuro) Tema.CLARO else Tema.ESCURO)
+                        definirAbertura()
+                    },
                     aoAlternar = { pacote, ligado -> enviar(Evento.Alternar(pacote, ligado)) },
                     aoAbrirPermissoes = { permissoesAbertas = true },
                     aoAbrirGerais = { ajustando = GERAIS },
@@ -178,6 +209,25 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /**
+     * O sistema desenha a tela de abertura antes de o app rodar: o tema dela precisa ficar definido desde já para a
+     * próxima vez. Sem escolha, volta a valer o do manifesto, que segue o celular.
+     */
+    private fun definirAbertura() = splashScreen.setSplashScreenTheme(
+        when (Aparencia.escolha) {
+            Tema.CLARO -> R.style.Theme_Pausa_Claro
+            Tema.ESCURO -> R.style.Theme_Pausa_Escuro
+            null -> Resources.ID_NULL
+        },
+    )
+
+    /** Ícones das barras do sistema e a cor que aparece onde a tela ainda não foi desenhada. */
+    private fun vestirJanela() {
+        enableEdgeToEdge(barras, barras)
+        val escuro = Aparencia.escuro(resources.configuration.isNightModeActive)
+        window.setBackgroundDrawable(ColorDrawable(Cores.de(escuro).fundo.toArgb()))
     }
 
     override fun onStart() {

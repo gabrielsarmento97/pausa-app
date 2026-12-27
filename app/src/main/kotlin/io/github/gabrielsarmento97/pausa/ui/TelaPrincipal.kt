@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -71,6 +70,8 @@ fun TelaPrincipal(
     apps: List<AppInstalado>?,
     estado: Estado,
     agora: () -> Momento,
+    temaEscuro: Boolean,
+    aoTrocarTema: () -> Unit,
     aoAlternar: (pacote: String, ligado: Boolean) -> Unit,
     aoAbrirPermissoes: () -> Unit,
     aoAbrirGerais: () -> Unit,
@@ -88,7 +89,7 @@ fun TelaPrincipal(
         // À direita e embaixo, inclui a folga das sombras.
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 24.dp, bottom = 24.dp),
     ) {
-        item("secao:cabecalho") { Cabecalho(Modifier.padding(bottom = ENTRE_SECOES)) }
+        item("secao:cabecalho") { Cabecalho(temaEscuro, aoTrocarTema, Modifier.padding(bottom = ENTRE_SECOES)) }
         item("secao:protecao") {
             SituacaoProtecao(protecao, verificando, aoAbrirPermissoes, Modifier.padding(bottom = ENTRE_SECOES))
         }
@@ -153,14 +154,22 @@ private fun rememberInstante(estado: Estado, apps: List<AppInstalado>?, agora: (
 }
 
 @Composable
-private fun Cabecalho(modifier: Modifier) = Column(modifier) {
-    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Texto(stringResource(R.string.app_name), estilo = LocalLetras.current.logo, maiusculas = true)
-        Texto(
-            "//",
-            Modifier.clearAndSetSemantics {},
-            estilo = LocalLetras.current.logo,
-            cor = LocalCores.current.terracota,
+private fun Cabecalho(temaEscuro: Boolean, aoTrocarTema: () -> Unit, modifier: Modifier) = Column(modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // Com fonte grande, quem perde espaço é o nome, e não o botão.
+        Row(Modifier.weight(1f)) {
+            Texto(stringResource(R.string.app_name), estilo = LocalLetras.current.logo, maiusculas = true)
+            Texto(
+                "//",
+                Modifier.clearAndSetSemantics {},
+                estilo = LocalLetras.current.logo,
+                cor = LocalCores.current.terracota,
+            )
+        }
+        BotaoIcone(
+            icone = if (temaEscuro) R.drawable.ic_sol else R.drawable.ic_lua,
+            descricao = if (temaEscuro) "Mudar para o tema claro" else "Mudar para o tema escuro",
+            aoTocar = aoTrocarTema,
         )
     }
     Spacer(Modifier.padding(top = 12.dp).fillMaxWidth().height(4.dp).background(LocalCores.current.tinta))

@@ -22,6 +22,7 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.gabrielsarmento97.pausa.dados.Aparencia
 import io.github.gabrielsarmento97.pausa.dados.AppsInstalados
 import io.github.gabrielsarmento97.pausa.dados.RelogioAndroid
 import io.github.gabrielsarmento97.pausa.dados.Repositorio
@@ -79,6 +80,8 @@ class ServicoPausa : AccessibilityService() {
         repositorio = Repositorio(this)
         relogio = RelogioAndroid(this)
         apps = AppsInstalados(this)
+        // Antes do primeiro pop-up, que pode aparecer sem as telas terem sido abertas.
+        Aparencia.carregar(this)
         janelaPopup = JanelaPopup(
             contexto = this,
             nomeDoApp = apps::nome,

@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.gabrielsarmento97.pausa.R
+import io.github.gabrielsarmento97.pausa.dados.Aparencia
 
 /** O papel de cada cor está em contracts/interface.md da feature 003; os contrastes, em CoresTest. */
 @Immutable
@@ -34,7 +35,7 @@ class Cores private constructor(
     val sobreContraste = Color(0xFFEDE8DC)
 
     companion object {
-        /** A cor `fundo` se repete em res/values/colors.xml e res/values-night/colors.xml. */
+        /** A cor `fundo` dos dois temas se repete em res/values/colors.xml. */
         val Claras = Cores(
             fundo = Color(0xFFEDE8DC),
             tinta = Color(0xFF0A0A0A),
@@ -53,6 +54,8 @@ class Cores private constructor(
             laranja = Color(0xFFE18942),
             sobreTerracota = Color(0xFF0A0A0A),
         )
+
+        fun de(escuro: Boolean) = if (escuro) Escuras else Claras
     }
 }
 
@@ -99,5 +102,9 @@ class Letras {
 val LocalLetras = staticCompositionLocalOf { Letras() }
 
 @Composable
-fun TemaPausa(escuro: Boolean = isSystemInDarkTheme(), conteudo: @Composable () -> Unit) =
-    CompositionLocalProvider(LocalCores provides if (escuro) Cores.Escuras else Cores.Claras, content = conteudo)
+fun TemaPausa(escuro: Boolean = temaEscuro(), conteudo: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalCores provides Cores.de(escuro), content = conteudo)
+
+/** Se o tema exibido é o escuro: o da escolha ou, sem ela, o do celular. */
+@Composable
+fun temaEscuro() = Aparencia.escuro(isSystemInDarkTheme())
