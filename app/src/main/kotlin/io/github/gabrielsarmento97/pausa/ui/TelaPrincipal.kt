@@ -167,8 +167,13 @@ private fun SituacaoDoApp(app: AppLimitado, estado: Estado, agora: () -> Momento
     val situacao = Motor.situacao(estado, app.pacote, instante)
     when (situacao) {
         is Situacao.SemUso -> LinhasSituacao("Uso restante: ${formatarRestante(situacao.restanteMs)}", "Sem uso contado")
+        is Situacao.EmUso -> LinhasSituacao("Uso restante: ${formatarRestante(situacao.restanteMs)}", "Em uso agora")
+        is Situacao.Pausado -> LinhasSituacao(
+            "Uso restante: ${formatarRestante(situacao.restanteMs)}",
+            "Limite inteiro em ${formatarRestante(situacao.zeraEmMs)}",
+        )
         is Situacao.EmCooldown -> LinhasSituacao("Em cooldown", "Liberado em ${formatarRestante(situacao.liberaEmMs)}")
-        is Situacao.EmUso, is Situacao.Pausado, null -> Unit
+        null -> Unit
     }
     // Sem o serviço, ninguém desmarca `desligarAoFim` quando o cooldown termina.
     if (app.desligarAoFim && situacao is Situacao.EmCooldown) {
