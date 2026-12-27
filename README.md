@@ -11,7 +11,10 @@ Sair antes do limite interrompe a contagem. Ficar fora por um tempo igual ou mai
 ser mudados para todos os apps ou para um só.
 
 A lista de apps mostra, em tempo real, o uso restante de cada app limitado e quanto falta para o limite se renovar ou para a pausa
-terminar.
+terminar. Com algum app em pausa, um destaque no alto da tela mostra qual será liberado primeiro e em quanto tempo.
+
+O tema claro ou escuro segue o do celular até o primeiro toque no botão de sol ou lua, no alto da tela principal. A partir daí,
+vale a sua escolha, também no pop-up. Para voltar a seguir o celular, só apagando os dados do app, o que apaga também os limites.
 
 Os dados ficam no aparelho. O app não tem contas, anúncios nem estatísticas e não pede acesso à internet.
 
@@ -74,6 +77,15 @@ Um APK assinado com outra chave não atualiza o app já instalado: é preciso de
 Kotlin e Jetpack Compose, num único módulo, em `app/src/main/kotlin/io/github/gabrielsarmento97/pausa/`:
 
 - `dominio`: regras do ciclo em Kotlin puro, com testes
-- `dados`: gravação, lista de apps e relógio
+- `dados`: gravação, escolha de tema, lista de apps e relógio
 - `protecao`: serviço de acessibilidade, pop-up, vigia e avisos
-- `ui`: telas
+- `ui`: telas, tema e componentes visuais
+
+## Fontes
+
+O app inclui duas fontes, ambas sob a [SIL Open Font License 1.1](https://openfontlicense.org):
+
+- [Archivo Black](https://github.com/Omnibus-Type/ArchivoBlack), de The Archivo Black Project Authors
+- [Space Grotesk](https://github.com/floriankarsten/space-grotesk), de The Space Grotesk Project Authors
+
+Os avisos de direitos autorais e as licenças completas estão em `app/src/main/assets/licencas/`.
