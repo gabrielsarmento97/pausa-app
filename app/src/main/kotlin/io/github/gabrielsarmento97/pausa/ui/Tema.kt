@@ -1,9 +1,6 @@
 package io.github.gabrielsarmento97.pausa.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -101,13 +98,6 @@ class Letras {
 /** As mesmas nos dois temas, então o valor inicial basta. */
 val LocalLetras = staticCompositionLocalOf { Letras() }
 
-private val MaterialClaro = lightColorScheme(primary = Color(0xFF1F5F5B))
-private val MaterialEscuro = darkColorScheme(primary = Color(0xFF8AD0CA), onPrimary = Color(0xFF003734))
-
 @Composable
-fun TemaPausa(escuro: Boolean = isSystemInDarkTheme(), conteudo: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalCores provides if (escuro) Cores.Escuras else Cores.Claras) {
-        // Só até as telas antigas serem refeitas (T018 da feature 003).
-        MaterialTheme(colorScheme = if (escuro) MaterialEscuro else MaterialClaro, content = conteudo)
-    }
-}
+fun TemaPausa(escuro: Boolean = isSystemInDarkTheme(), conteudo: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalCores provides if (escuro) Cores.Escuras else Cores.Claras, content = conteudo)

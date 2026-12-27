@@ -16,8 +16,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
                 if (!protecao.ativa && !verificando) permissoesAbertas = true
             }
             TemaPausa {
-                Surface(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(LocalCores.current.fundo)) {
                     Telas(protecao, verificando, apps, servico?.estado ?: estadoGravado)
                 }
             }

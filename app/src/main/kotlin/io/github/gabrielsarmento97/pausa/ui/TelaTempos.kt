@@ -2,23 +2,20 @@ package io.github.gabrielsarmento97.pausa.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +33,7 @@ fun TelaTemposGerais(gerais: Tempos, aoSalvar: (Tempos) -> Unit, aoCancelar: () 
     val campos = rememberCampos(gerais)
     Formulario(
         titulo = "Tempos gerais",
+        tituloEmMaiusculas = true,
         explicacao = "Valem para todos os apps sem tempos próprios.",
         podeSalvar = campos.tempos != null,
         aoSalvar = { campos.tempos?.let(aoSalvar) },
@@ -58,6 +56,7 @@ fun TelaTemposDoApp(
     val campos = rememberCampos(proprios ?: gerais)
     Formulario(
         titulo = nome,
+        tituloEmMaiusculas = false,
         explicacao = null,
         podeSalvar = usarGerais || campos.tempos != null,
         aoSalvar = { if (usarGerais) aoSalvar(null) else campos.tempos?.let(aoSalvar) },
@@ -66,16 +65,23 @@ fun TelaTemposDoApp(
         Row(
             Modifier
                 .fillMaxWidth()
-                .toggleable(usarGerais, role = Role.Switch) { usarGerais = it }
+                .toggleable(
+                    usarGerais,
+                    interactionSource = null,
+                    indication = null,
+                    role = Role.Switch,
+                    onValueChange = { usarGerais = it },
+                )
+                .heightIn(min = 48.dp)
                 .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Usar tempos gerais", style = MaterialTheme.typography.bodyLarge)
-                Text(gerais.descricao(), style = MaterialTheme.typography.bodySmall)
+                Texto("Usar tempos gerais")
+                Texto(gerais.descricao(), estilo = LocalLetras.current.detalhe, cor = LocalCores.current.apagado)
             }
-            Switch(checked = usarGerais, onCheckedChange = null)
+            Chave(ligada = usarGerais, aoMudar = null)
         }
         if (!usarGerais) CamposTempos(campos)
     }
@@ -84,6 +90,7 @@ fun TelaTemposDoApp(
 @Composable
 private fun Formulario(
     titulo: String,
+    tituloEmMaiusculas: Boolean,
     explicacao: String?,
     podeSalvar: Boolean,
     aoSalvar: () -> Unit,
@@ -98,67 +105,58 @@ private fun Formulario(
             .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(titulo, style = MaterialTheme.typography.headlineMedium)
-        explicacao?.let { Text(it) }
+        Texto(titulo, estilo = LocalLetras.current.tituloTela, maiusculas = tituloEmMaiusculas)
+        explicacao?.let { Texto(it) }
         campos()
-        Text(
+        Texto(
             "A mudança vale a partir do próximo ciclo de cada app. O que já começou segue com os tempos antigos.",
-            style = MaterialTheme.typography.bodyMedium,
+            estilo = LocalLetras.current.detalhe,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(onClick = aoSalvar, enabled = podeSalvar) { Text("Salvar") }
-            OutlinedButton(onClick = aoCancelar) { Text("Cancelar") }
+        // Com a fonte do sistema grande, os dois podem não caber lado a lado.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            BotaoPrincipal("Salvar", aoSalvar, habilitado = podeSalvar)
+            BotaoSecundario("Cancelar", aoCancelar)
         }
     }
 }
 
 /** O texto digitado, que pode estar vazio ou fora da faixa. */
-private class Campos(limite: MutableState<String>, cooldown: MutableState<String>) {
-    var limite by limite
-    var cooldown by cooldown
-
+private class Campos(val limite: TextFieldState, val cooldown: TextFieldState) {
     val tempos: Tempos?
         get() {
-            val limiteMin = Tempos.lerMinutos(limite, Tempos.FAIXA_LIMITE) ?: return null
-            val cooldownMin = Tempos.lerMinutos(cooldown, Tempos.FAIXA_COOLDOWN) ?: return null
+            val limiteMin = Tempos.lerMinutos(limite.text.toString(), Tempos.FAIXA_LIMITE) ?: return null
+            val cooldownMin = Tempos.lerMinutos(cooldown.text.toString(), Tempos.FAIXA_COOLDOWN) ?: return null
             return Tempos(limiteMin, cooldownMin)
         }
 }
 
 @Composable
 private fun rememberCampos(iniciais: Tempos) = Campos(
-    limite = rememberSaveable { mutableStateOf(iniciais.limiteMin.toString()) },
-    cooldown = rememberSaveable { mutableStateOf(iniciais.cooldownMin.toString()) },
+    limite = rememberTextFieldState(iniciais.limiteMin.toString()),
+    cooldown = rememberTextFieldState(iniciais.cooldownMin.toString()),
 )
 
 @Composable
 private fun CamposTempos(campos: Campos) {
-    CampoMinutos("Limite de uso", campos.limite, Tempos.FAIXA_LIMITE, ImeAction.Next) { campos.limite = it }
-    CampoMinutos("Pausa", campos.cooldown, Tempos.FAIXA_COOLDOWN, ImeAction.Done) { campos.cooldown = it }
+    CampoMinutos("Limite de uso", campos.limite, Tempos.FAIXA_LIMITE, ImeAction.Next)
+    CampoMinutos("Pausa", campos.cooldown, Tempos.FAIXA_COOLDOWN, ImeAction.Done)
 }
 
 @Composable
-private fun CampoMinutos(
-    nome: String,
-    texto: String,
-    faixa: IntRange,
-    acao: ImeAction,
-    aoMudar: (String) -> Unit,
-) {
-    val invalido = Tempos.lerMinutos(texto, faixa) == null
-    OutlinedTextField(
-        value = texto,
-        onValueChange = aoMudar,
-        label = { Text(nome) },
-        suffix = { Text("min") },
-        supportingText = {
-            val limites = "de ${faixa.first} a ${faixa.last} minutos"
-            Text(if (invalido) "Digite um número inteiro $limites" else limites.replaceFirstChar(Char::uppercase))
-        },
-        isError = invalido,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = acao),
-        modifier = Modifier.fillMaxWidth(),
+private fun CampoMinutos(nome: String, texto: TextFieldState, faixa: IntRange, acao: ImeAction) {
+    val invalido = Tempos.lerMinutos(texto.text.toString(), faixa) == null
+    val limites = "de ${faixa.first} a ${faixa.last} minutos"
+    Campo(
+        nome,
+        texto,
+        Modifier.fillMaxWidth(),
+        sufixo = "min",
+        ajuda = if (invalido) "Digite um número inteiro $limites" else limites.replaceFirstChar(Char::uppercase),
+        invalido = invalido,
+        teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = acao),
     )
 }
 

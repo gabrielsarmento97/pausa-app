@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 // Peças de contracts/interface.md, feature 003.
 // As sombras são desenhadas fora da área da peça: quem a usa deixa a folga.
@@ -87,6 +89,18 @@ fun Texto(
         style = estilo.merge(color = cor, textAlign = alinhamento),
     )
 }
+
+/** Tempo em destaque. Diminui o que for preciso para caber em uma linha. */
+@Composable
+fun Numero(texto: String, leitura: String, modifier: Modifier = Modifier, cor: Color = LocalCores.current.contraste) =
+    BasicText(
+        texto,
+        modifier.clearAndSetSemantics { text = AnnotatedString(leitura) },
+        style = LocalLetras.current.numero.merge(color = cor),
+        softWrap = false,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 64.sp),
+    )
 
 /** Retângulo liso deslocado para baixo e para a direita, sem desfoque nem espaço reservado. */
 fun Modifier.sombraDura(cor: Color, deslocamento: Dp, visivel: () -> Boolean = { true }) = drawBehind {
