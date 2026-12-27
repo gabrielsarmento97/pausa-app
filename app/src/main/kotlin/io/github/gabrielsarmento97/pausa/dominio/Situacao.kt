@@ -5,23 +5,35 @@ sealed interface Situacao {
     /** O tempo que diminui sozinho nesta situação. Nulo quando nada muda até o próximo evento. */
     val correndoMs: Long?
 
+    /** Quanto do limite já foi usado, de 0 a 1, para a barra. */
+    val parteUsada: Float
+
     data class SemUso(val restanteMs: Long) : Situacao {
         override val correndoMs get() = null
+        override val parteUsada get() = 0f
     }
 
-    data class EmUso(val restanteMs: Long) : Situacao {
+    /** [limiteMs] é o do início do ciclo, e não o configurado agora. */
+    data class EmUso(val restanteMs: Long, val limiteMs: Long) : Situacao {
         override val correndoMs get() = restanteMs
+        override val parteUsada get() = usada(restanteMs, limiteMs)
     }
 
     /** Usado em parte e fora da tela: o limite inteiro volta em [zeraEmMs]. */
-    data class Pausado(val restanteMs: Long, val zeraEmMs: Long) : Situacao {
+    data class Pausado(val restanteMs: Long, val zeraEmMs: Long, val limiteMs: Long) : Situacao {
         override val correndoMs get() = zeraEmMs
+        override val parteUsada get() = usada(restanteMs, limiteMs)
     }
 
-    data class EmCooldown(val liberaEmMs: Long) : Situacao {
+    /** [totalMs] é o cooldown do início do ciclo. */
+    data class EmCooldown(val liberaEmMs: Long, val totalMs: Long) : Situacao {
         override val correndoMs get() = liberaEmMs
+        override val parteUsada get() = 1f
     }
 }
+
+private fun usada(restanteMs: Long, limiteMs: Long) =
+    ((limiteMs - restanteMs).toFloat() / limiteMs).coerceIn(0f, 1f)
 
 /** Com as unidades, para não parecer hora do relógio. */
 fun formatarRestante(ms: Long): String {
