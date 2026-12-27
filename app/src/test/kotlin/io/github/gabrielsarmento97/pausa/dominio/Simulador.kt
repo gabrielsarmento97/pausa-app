@@ -28,6 +28,8 @@ class Simulador(
 
     fun app(pacote: String) = estado.configuracao.apps[pacote]
 
+    fun situacao(pacote: String) = Motor.situacao(estado, pacote, agora)
+
     fun evento(evento: Evento) {
         resultado = Motor.processar(estado, evento, agora)
     }

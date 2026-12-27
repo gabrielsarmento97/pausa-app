@@ -23,22 +23,37 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.gabrielsarmento97.pausa.R
 import io.github.gabrielsarmento97.pausa.dados.AppInstalado
 import io.github.gabrielsarmento97.pausa.dominio.AppLimitado
-import io.github.gabrielsarmento97.pausa.dominio.Configuracao
+import io.github.gabrielsarmento97.pausa.dominio.Estado
+import io.github.gabrielsarmento97.pausa.dominio.Momento
+import io.github.gabrielsarmento97.pausa.dominio.Motor
+import io.github.gabrielsarmento97.pausa.dominio.Situacao
+import io.github.gabrielsarmento97.pausa.dominio.ateMudarSegundo
+import io.github.gabrielsarmento97.pausa.dominio.descreverRestante
+import io.github.gabrielsarmento97.pausa.dominio.formatarRestante
 import io.github.gabrielsarmento97.pausa.protecao.EstadoProtecao
 import java.text.Normalizer
+import kotlinx.coroutines.delay
 
 /** [apps] é nulo enquanto a lista carrega e já vem na ordem em que deve aparecer. */
 @Composable
@@ -46,7 +61,8 @@ fun TelaPrincipal(
     protecao: EstadoProtecao,
     verificando: Boolean,
     apps: List<AppInstalado>?,
-    configuracao: Configuracao,
+    estado: Estado,
+    agora: () -> Momento,
     aoAlternar: (pacote: String, ligado: Boolean) -> Unit,
     aoAbrirPermissoes: () -> Unit,
     aoAbrirGerais: () -> Unit,
@@ -60,7 +76,7 @@ fun TelaPrincipal(
             OutlinedCard(onClick = aoAbrirGerais, Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("Tempos gerais", style = MaterialTheme.typography.bodyLarge)
-                    Text(configuracao.gerais.descricao(), style = MaterialTheme.typography.bodySmall)
+                    Text(estado.configuracao.gerais.descricao(), style = MaterialTheme.typography.bodySmall)
                 }
             }
             OutlinedTextField(
@@ -77,7 +93,7 @@ fun TelaPrincipal(
             val encontrados = apps.filter { busca.simplificada() in it.nome.simplificada() }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(encontrados, key = { it.pacote }) { app ->
-                    LinhaApp(app, configuracao, aoAlternar, aoAbrirApp)
+                    LinhaApp(app, estado, agora, aoAlternar, aoAbrirApp)
                 }
             }
         }
@@ -105,10 +121,12 @@ private fun SituacaoProtecao(protecao: EstadoProtecao, verificando: Boolean, aoC
 @Composable
 private fun LinhaApp(
     app: AppInstalado,
-    configuracao: Configuracao,
+    estado: Estado,
+    agora: () -> Momento,
     aoAlternar: (String, Boolean) -> Unit,
     aoAbrir: (String) -> Unit,
 ) {
+    val configuracao = estado.configuracao
     val limitado = configuracao.apps[app.pacote]
     Row(
         Modifier
@@ -125,13 +143,7 @@ private fun LinhaApp(
                 configuracao.temposDe(app.pacote).descricao() + if (limitado?.tempos != null) " (próprios)" else "",
                 style = MaterialTheme.typography.bodySmall,
             )
-            if (limitado?.desligarAoFim == true) {
-                Text(
-                    "Será desligado ao fim do cooldown",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            if (limitado?.ligado == true) SituacaoDoApp(limitado, estado, agora)
         }
         Switch(
             checked = limitado.marcado,
@@ -140,6 +152,62 @@ private fun LinhaApp(
         )
     }
 }
+
+/** Guarda o próprio instante, para só este trecho ser redesenhado a cada segundo. */
+@Composable
+private fun SituacaoDoApp(app: AppLimitado, estado: Estado, agora: () -> Momento) {
+    var instante by remember(estado) { mutableStateOf(agora()) }
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(ciclo, estado, app.pacote) {
+        // Para com a lista fora da vista ou a tela apagada e relê assim que ela volta.
+        ciclo.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                instante = agora()
+                val correndoMs = Motor.situacao(estado, app.pacote, instante)?.correndoMs ?: break
+                delay(ateMudarSegundo(correndoMs))
+            }
+        }
+    }
+    val situacao = Motor.situacao(estado, app.pacote, instante)
+    when (situacao) {
+        is Situacao.SemUso -> {
+            LinhaTempo("Uso restante:", situacao.restanteMs)
+            LinhaTexto("Sem uso contado")
+        }
+        is Situacao.EmUso -> {
+            LinhaTempo("Uso restante:", situacao.restanteMs)
+            LinhaTexto("Em uso agora")
+        }
+        is Situacao.Pausado -> {
+            LinhaTempo("Uso restante:", situacao.restanteMs)
+            LinhaTempo("Uso se renovará em", situacao.zeraEmMs)
+        }
+        is Situacao.EmCooldown -> {
+            LinhaTexto("Em pausa")
+            LinhaTempo("Liberado em", situacao.liberaEmMs)
+        }
+        null -> Unit
+    }
+    // Sem o serviço, ninguém desmarca `desligarAoFim` quando o cooldown termina.
+    if (app.desligarAoFim && situacao is Situacao.EmCooldown) {
+        Text(
+            "Será desligado ao fim da pausa",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun LinhaTexto(texto: String) = Text(texto, style = MaterialTheme.typography.bodySmall)
+
+@Composable
+private fun LinhaTempo(rotulo: String, ms: Long) = Text(
+    "$rotulo ${formatarRestante(ms)}",
+    // Troca o texto lido, e não a descrição: ela esconderia do leitor os outros textos da linha.
+    Modifier.clearAndSetSemantics { text = AnnotatedString("$rotulo ${descreverRestante(ms)}") },
+    style = MaterialTheme.typography.bodySmall,
+)
 
 /** O que a chave mostra: desligar durante o cooldown já aparece como desligado. */
 val AppLimitado?.marcado get() = this != null && ligado && !desligarAoFim

@@ -29,6 +29,7 @@ import io.github.gabrielsarmento97.pausa.dominio.Estado
 import io.github.gabrielsarmento97.pausa.dominio.Evento
 import io.github.gabrielsarmento97.pausa.dominio.Motor
 import io.github.gabrielsarmento97.pausa.dominio.Popup
+import io.github.gabrielsarmento97.pausa.dominio.ateMudarSegundo
 
 /** Traduz o que acontece no sistema em eventos do motor e aplica o resultado. Tudo na thread principal. */
 class ServicoPausa : AccessibilityService() {
@@ -185,7 +186,7 @@ class ServicoPausa : AccessibilityService() {
 
     private fun agendar(popup: Popup?, prazoMs: Long?) {
         // Com o pop-up na tela, acorda a cada mudança do segundo mostrado.
-        val segundo = (popup as? Popup.Cooldown)?.let { (it.restanteMs - 1).mod(1000L) + 1 }
+        val segundo = (popup as? Popup.Cooldown)?.let { ateMudarSegundo(it.restanteMs) }
         prazos.removeCallbacks(aoVencerPrazo)
         listOfNotNull(prazoMs, segundo).minOrNull()?.let { prazos.postDelayed(aoVencerPrazo, it) }
     }

@@ -67,6 +67,24 @@ object Motor {
         return avancar(Estado(configuracao, pausados), agora)
     }
 
+    /**
+     * O que mostrar de um app em [agora], pelas mesmas regras do bloqueio. Nula se ele não estiver limitado. Só consulta:
+     * o avanço do ciclo é descartado, porque o estado recebido pode estar defasado, mas só um evento o muda.
+     */
+    fun situacao(estado: Estado, pacote: String, agora: Momento): Situacao? {
+        val atual = avancar(estado, agora)
+        if (!atual.limitado(pacote)) return null
+        return when (val ciclo = atual.ciclos[pacote]) {
+            null, is Ciclo.Liberado -> Situacao.SemUso(atual.configuracao.temposDe(pacote).limiteMs)
+            is Ciclo.EmUso -> Situacao.EmUso(ciclo.tempos.limiteMs - ciclo.usadoEm(agora))
+            is Ciclo.Pausado -> Situacao.Pausado(
+                restanteMs = ciclo.tempos.limiteMs - ciclo.usadoMs,
+                zeraEmMs = ciclo.tempos.cooldownMs - ciclo.ausenteEm(agora),
+            )
+            is Ciclo.EmCooldown -> Situacao.EmCooldown(ciclo.restanteEm(agora))
+        }
+    }
+
     private fun avancar(estado: Estado, agora: Momento): Estado {
         val ciclos = estado.ciclos.transformar { pacote, ciclo ->
             when (ciclo) {

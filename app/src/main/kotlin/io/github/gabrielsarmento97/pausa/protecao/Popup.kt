@@ -22,6 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -31,6 +34,8 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.gabrielsarmento97.pausa.dominio.Popup
+import io.github.gabrielsarmento97.pausa.dominio.descreverRestante
+import io.github.gabrielsarmento97.pausa.dominio.formatarRestante
 import io.github.gabrielsarmento97.pausa.ui.TemaPausa
 
 /** Janela que cobre os apps. Usar só na thread principal. */
@@ -135,7 +140,12 @@ private fun ConteudoPopup(nome: String, popup: Popup, aoSair: () -> Unit, aoVolt
             when (popup) {
                 is Popup.Cooldown -> {
                     Text("Tempo esgotado", style = MaterialTheme.typography.headlineMedium)
-                    Text(formatarRestante(popup.restanteMs), style = MaterialTheme.typography.displayLarge)
+                    Text(
+                        formatarRestante(popup.restanteMs),
+                        Modifier.clearAndSetSemantics { text = AnnotatedString(descreverRestante(popup.restanteMs)) },
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.displayLarge,
+                    )
                     Button(onClick = aoSair) { Text("Sair") }
                 }
                 is Popup.Liberado -> {
@@ -146,13 +156,4 @@ private fun ConteudoPopup(nome: String, popup: Popup, aoSair: () -> Unit, aoVolt
             }
         }
     }
-}
-
-/** Arredonda para cima, para só chegar a zero quando o cooldown de fato terminar. */
-private fun formatarRestante(ms: Long): String {
-    val total = (ms + 999) / 1000
-    val horas = total / 3600
-    val minutos = total / 60 % 60
-    val segundos = total % 60
-    return if (horas > 0) "%d:%02d:%02d".format(horas, minutos, segundos) else "%02d:%02d".format(minutos, segundos)
 }
