@@ -1,5 +1,6 @@
 package io.github.gabrielsarmento97.pausa.ui
 
+import android.animation.ValueAnimator
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +10,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,12 +49,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.gabrielsarmento97.pausa.R
 import io.github.gabrielsarmento97.pausa.dados.AppInstalado
 import io.github.gabrielsarmento97.pausa.dominio.AppLimitado
+import io.github.gabrielsarmento97.pausa.dominio.Destaque
 import io.github.gabrielsarmento97.pausa.dominio.Estado
 import io.github.gabrielsarmento97.pausa.dominio.Momento
 import io.github.gabrielsarmento97.pausa.dominio.Motor
 import io.github.gabrielsarmento97.pausa.dominio.Situacao
 import io.github.gabrielsarmento97.pausa.dominio.descreverRestante
 import io.github.gabrielsarmento97.pausa.dominio.formatarRestante
+import io.github.gabrielsarmento97.pausa.dominio.segundosMostrados
 import io.github.gabrielsarmento97.pausa.protecao.EstadoProtecao
 import java.text.Normalizer
 import kotlinx.coroutines.delay
@@ -83,6 +87,13 @@ fun TelaPrincipal(
         apps.orEmpty().filter { procurado.simplificada() in it.nome.simplificada() }
     }
     val instante = rememberInstante(estado, apps, agora)
+    val destaque = remember(estado, apps, instante) {
+        // Todos os apps, inclusive os que a busca escondeu.
+        val pacotes = apps.orEmpty().map { it.pacote }
+        derivedStateOf { Motor.proximaLiberacao(estado, pacotes, instante()) }
+    }
+    // Separado, para a lista só ser refeita quando o destaque aparece ou some.
+    val haDestaque by remember(destaque) { derivedStateOf { destaque.value != null } }
     // As chaves mantêm a posição quando algo aparece ou some mais acima. Os dois-pontos não existem em nome de pacote.
     LazyColumn(
         Modifier.safeDrawingPadding().fillMaxSize(),
@@ -92,6 +103,15 @@ fun TelaPrincipal(
         item("secao:cabecalho") { Cabecalho(temaEscuro, aoTrocarTema, Modifier.padding(bottom = ENTRE_SECOES)) }
         item("secao:protecao") {
             SituacaoProtecao(protecao, verificando, aoAbrirPermissoes, Modifier.padding(bottom = ENTRE_SECOES))
+        }
+        if (haDestaque) {
+            item("secao:destaque") {
+                CartaoDestaque(
+                    destaque,
+                    nomeDe = { pacote -> apps.orEmpty().first { it.pacote == pacote }.nome },
+                    Modifier.padding(bottom = ENTRE_SECOES + SOMBRA_LISTA),
+                )
+            }
         }
         item("secao:gerais") {
             Cartao(
@@ -215,6 +235,50 @@ private fun SituacaoProtecao(
         }
     }
 }
+
+/** Recebe o estado, e não o valor, para só este cartão ser redesenhado a cada segundo. */
+@Composable
+private fun CartaoDestaque(destaque: State<Destaque?>, nomeDe: (pacote: String) -> String, modifier: Modifier) {
+    val atual = destaque.value ?: return
+    val cores = LocalCores.current
+    val letras = LocalLetras.current
+    // Um só bloco para o leitor de tela, que junta os textos na ordem em que aparecem.
+    Cartao(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, cor = cores.areia) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Pisca com o relógio da tela, sem animação própria, e por isso para junto com ele.
+            val aceso = segundosMostrados(atual.restanteMs) % 2 == 0L || !ValueAnimator.areAnimatorsEnabled()
+            Spacer(
+                Modifier
+                    .size(16.dp)
+                    .background(if (aceso) cores.terracota else cores.areia)
+                    .border(3.dp, cores.contraste),
+            )
+            Texto("Próxima liberação", estilo = letras.rotulo, cor = cores.contraste, maiusculas = true)
+        }
+        Texto(nomeDe(atual.pacote), estilo = letras.titulo, cor = cores.contraste)
+        Numero(formatarRestante(atual.restanteMs), "Liberado em ${descreverRestante(atual.restanteMs)}")
+        Barra(
+            parte = { atual.fracao },
+            altura = 22.dp,
+            cor = cores.contraste,
+            trilho = cores.sobreContraste,
+            corBorda = cores.contraste,
+        )
+        // Com fonte grande, a segunda legenda passa para a linha de baixo.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Legenda(atual.passadoMs, "passados")
+            Legenda(atual.totalMs, "no total")
+        }
+    }
+}
+
+@Composable
+private fun Legenda(ms: Long, complemento: String) = Texto(
+    "${formatarRestante(ms)} $complemento",
+    estilo = LocalLetras.current.tempo,
+    cor = LocalCores.current.contraste,
+    leitura = "${descreverRestante(ms)} $complemento",
+)
 
 @Composable
 private fun LinhaApp(

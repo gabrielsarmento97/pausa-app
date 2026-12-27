@@ -35,6 +35,15 @@ sealed interface Situacao {
 private fun usada(restanteMs: Long, limiteMs: Long) =
     ((limiteMs - restanteMs).toFloat() / limiteMs).coerceIn(0f, 1f)
 
+/** O cooldown mais perto do fim. É calculado por [Motor.proximaLiberacao] e nunca guardado. */
+data class Destaque(val pacote: String, val restanteMs: Long, val totalMs: Long) {
+    /** Descontado do restante como ele é mostrado, para os dois sempre somarem o total. */
+    val passadoMs get() = (totalMs - segundosMostrados(restanteMs) * 1000).coerceAtLeast(0)
+
+    /** Quanto do cooldown já passou, de 0 a 1, para a barra. */
+    val fracao get() = (passadoMs.toFloat() / totalMs).coerceIn(0f, 1f)
+}
+
 /** Com as unidades, para não parecer hora do relógio. */
 fun formatarRestante(ms: Long): String {
     val (horas, minutos, segundos) = partes(ms)
@@ -54,9 +63,12 @@ fun descreverRestante(ms: Long): String {
     }
 }
 
-/** Horas, minutos e segundos. Arredonda para cima, para só chegar a zero quando o tempo de fato terminar. */
+/** Arredonda para cima, para só chegar a zero quando o tempo de fato terminar. */
+fun segundosMostrados(ms: Long): Long = (ms + 999) / 1000
+
+/** Horas, minutos e segundos. */
 private fun partes(ms: Long): Triple<Long, Long, Long> {
-    val total = (ms + 999) / 1000
+    val total = segundosMostrados(ms)
     return Triple(total / 3600, total / 60 % 60, total % 60)
 }
 

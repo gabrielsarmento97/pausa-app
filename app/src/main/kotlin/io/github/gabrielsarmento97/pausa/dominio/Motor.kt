@@ -80,6 +80,20 @@ object Motor {
         return pacotes.mapNotNull { situacaoAtual(atual, it, agora)?.correndoMs }.minOfOrNull(::ateMudarSegundo)
     }
 
+    /**
+     * O app em cooldown com menos tempo até a liberação; em empate, o primeiro dos [pacotes]. Compara milissegundos:
+     * pelos segundos mostrados, dois apps quase empatados se alternariam.
+     */
+    fun proximaLiberacao(estado: Estado, pacotes: Collection<String>, agora: Momento): Destaque? {
+        val atual = avancar(estado, agora)
+        return pacotes
+            .mapNotNull { pacote ->
+                (situacaoAtual(atual, pacote, agora) as? Situacao.EmCooldown)
+                    ?.let { Destaque(pacote, it.liberaEmMs, it.totalMs) }
+            }
+            .minByOrNull { it.restanteMs }
+    }
+
     /** [atual] já precisa estar avançado até [agora]. */
     private fun situacaoAtual(atual: Estado, pacote: String, agora: Momento): Situacao? {
         if (!atual.limitado(pacote)) return null
