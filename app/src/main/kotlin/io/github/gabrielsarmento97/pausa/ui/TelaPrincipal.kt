@@ -32,8 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -46,6 +49,7 @@ import io.github.gabrielsarmento97.pausa.dominio.Momento
 import io.github.gabrielsarmento97.pausa.dominio.Motor
 import io.github.gabrielsarmento97.pausa.dominio.Situacao
 import io.github.gabrielsarmento97.pausa.dominio.ateMudarSegundo
+import io.github.gabrielsarmento97.pausa.dominio.descreverRestante
 import io.github.gabrielsarmento97.pausa.dominio.formatarRestante
 import io.github.gabrielsarmento97.pausa.protecao.EstadoProtecao
 import java.text.Normalizer
@@ -166,19 +170,28 @@ private fun SituacaoDoApp(app: AppLimitado, estado: Estado, agora: () -> Momento
     }
     val situacao = Motor.situacao(estado, app.pacote, instante)
     when (situacao) {
-        is Situacao.SemUso -> LinhasSituacao("Uso restante: ${formatarRestante(situacao.restanteMs)}", "Sem uso contado")
-        is Situacao.EmUso -> LinhasSituacao("Uso restante: ${formatarRestante(situacao.restanteMs)}", "Em uso agora")
-        is Situacao.Pausado -> LinhasSituacao(
-            "Uso restante: ${formatarRestante(situacao.restanteMs)}",
-            "Limite inteiro em ${formatarRestante(situacao.zeraEmMs)}",
-        )
-        is Situacao.EmCooldown -> LinhasSituacao("Em cooldown", "Liberado em ${formatarRestante(situacao.liberaEmMs)}")
+        is Situacao.SemUso -> {
+            LinhaTempo("Uso restante:", situacao.restanteMs)
+            LinhaTexto("Sem uso contado")
+        }
+        is Situacao.EmUso -> {
+            LinhaTempo("Uso restante:", situacao.restanteMs)
+            LinhaTexto("Em uso agora")
+        }
+        is Situacao.Pausado -> {
+            LinhaTempo("Uso restante:", situacao.restanteMs)
+            LinhaTempo("Uso se renovará em", situacao.zeraEmMs)
+        }
+        is Situacao.EmCooldown -> {
+            LinhaTexto("Em pausa")
+            LinhaTempo("Liberado em", situacao.liberaEmMs)
+        }
         null -> Unit
     }
     // Sem o serviço, ninguém desmarca `desligarAoFim` quando o cooldown termina.
     if (app.desligarAoFim && situacao is Situacao.EmCooldown) {
         Text(
-            "Será desligado ao fim do cooldown",
+            "Será desligado ao fim da pausa",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -186,10 +199,15 @@ private fun SituacaoDoApp(app: AppLimitado, estado: Estado, agora: () -> Momento
 }
 
 @Composable
-private fun LinhasSituacao(primeira: String, segunda: String) {
-    Text(primeira, style = MaterialTheme.typography.bodySmall)
-    Text(segunda, style = MaterialTheme.typography.bodySmall)
-}
+private fun LinhaTexto(texto: String) = Text(texto, style = MaterialTheme.typography.bodySmall)
+
+@Composable
+private fun LinhaTempo(rotulo: String, ms: Long) = Text(
+    "$rotulo ${formatarRestante(ms)}",
+    // Troca o texto lido, e não a descrição: ela esconderia do leitor os outros textos da linha.
+    Modifier.clearAndSetSemantics { text = AnnotatedString("$rotulo ${descreverRestante(ms)}") },
+    style = MaterialTheme.typography.bodySmall,
+)
 
 /** O que a chave mostra: desligar durante o cooldown já aparece como desligado. */
 val AppLimitado?.marcado get() = this != null && ligado && !desligarAoFim

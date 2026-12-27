@@ -134,7 +134,7 @@ private fun rememberCampos(iniciais: Tempos) = Campos(
 @Composable
 private fun CamposTempos(campos: Campos) {
     CampoMinutos("Limite de uso", campos.limite, Tempos.FAIXA_LIMITE, ImeAction.Next) { campos.limite = it }
-    CampoMinutos("Cooldown", campos.cooldown, Tempos.FAIXA_COOLDOWN, ImeAction.Done) { campos.cooldown = it }
+    CampoMinutos("Pausa", campos.cooldown, Tempos.FAIXA_COOLDOWN, ImeAction.Done) { campos.cooldown = it }
 }
 
 @Composable
@@ -162,4 +162,4 @@ private fun CampoMinutos(
     )
 }
 
-fun Tempos.descricao() = "Uso de $limiteMin min, cooldown de $cooldownMin min"
+fun Tempos.descricao() = "Uso de $limiteMin min, pausa de $cooldownMin min"

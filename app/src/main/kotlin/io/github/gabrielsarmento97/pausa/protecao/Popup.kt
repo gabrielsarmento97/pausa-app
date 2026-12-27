@@ -22,6 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -31,6 +34,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.gabrielsarmento97.pausa.dominio.Popup
+import io.github.gabrielsarmento97.pausa.dominio.descreverRestante
 import io.github.gabrielsarmento97.pausa.dominio.formatarRestante
 import io.github.gabrielsarmento97.pausa.ui.TemaPausa
 
@@ -136,7 +140,12 @@ private fun ConteudoPopup(nome: String, popup: Popup, aoSair: () -> Unit, aoVolt
             when (popup) {
                 is Popup.Cooldown -> {
                     Text("Tempo esgotado", style = MaterialTheme.typography.headlineMedium)
-                    Text(formatarRestante(popup.restanteMs), style = MaterialTheme.typography.displayLarge)
+                    Text(
+                        formatarRestante(popup.restanteMs),
+                        Modifier.clearAndSetSemantics { text = AnnotatedString(descreverRestante(popup.restanteMs)) },
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.displayLarge,
+                    )
                     Button(onClick = aoSair) { Text("Sair") }
                 }
                 is Popup.Liberado -> {

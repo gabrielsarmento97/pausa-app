@@ -22,11 +22,21 @@ class SituacaoTest {
 
     @Test
     fun `formato arredonda para cima e so mostra horas a partir de uma`() {
-        assertEquals("00:00", formatarRestante(0))
-        assertEquals("00:01", formatarRestante(1))
-        assertEquals("00:01", formatarRestante(1 * SEGUNDO))
-        assertEquals("59:59", formatarRestante(60 * MINUTO - 1 * SEGUNDO))
-        assertEquals("1:00:00", formatarRestante(60 * MINUTO))
+        assertEquals("00m 00s", formatarRestante(0))
+        assertEquals("00m 01s", formatarRestante(1))
+        assertEquals("00m 01s", formatarRestante(1 * SEGUNDO))
+        assertEquals("59m 59s", formatarRestante(60 * MINUTO - 1 * SEGUNDO))
+        assertEquals("1h 00m 00s", formatarRestante(60 * MINUTO))
+    }
+
+    @Test
+    fun `leitura por extenso usa o mesmo arredondamento e omite o que for zero`() {
+        assertEquals("0 segundos", descreverRestante(0))
+        assertEquals("1 segundo", descreverRestante(1))
+        assertEquals("1 minuto", descreverRestante(1 * MINUTO))
+        assertEquals("14 minutos e 55 segundos", descreverRestante(14 * MINUTO + 55 * SEGUNDO))
+        assertEquals("1 hora", descreverRestante(60 * MINUTO))
+        assertEquals("2 horas, 1 minuto e 9 segundos", descreverRestante(121 * MINUTO + 9 * SEGUNDO))
     }
 
     @Test
