@@ -10,6 +10,9 @@ App Android que limita qualquer app por sessões de uso, com um intervalo obriga
 Sair antes do limite pausa a contagem. Ficar fora por um tempo igual ou maior que o cooldown zera a contagem. Os tempos podem
 ser mudados para todos os apps ou para um só.
 
+A lista de apps mostra, em tempo real, o uso restante de cada app limitado e quanto falta para o limite inteiro voltar ou para o
+cooldown terminar.
+
 Os dados ficam no aparelho. O app não tem contas, anúncios nem estatísticas e não pede acesso à internet.
 
 ## Requisitos
