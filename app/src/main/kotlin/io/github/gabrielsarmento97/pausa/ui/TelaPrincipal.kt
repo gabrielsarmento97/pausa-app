@@ -118,7 +118,7 @@ fun TelaPrincipal(
                 Modifier.padding(bottom = ENTRE_SECOES + SOMBRA_LISTA).fillMaxWidth(),
                 aoTocar = aoAbrirGerais,
             ) {
-                Texto("Tempos gerais", estilo = LocalLetras.current.titulo, maiusculas = true)
+                Texto("Configuração global", estilo = LocalLetras.current.titulo, maiusculas = true)
                 Texto(estado.configuracao.gerais.descricao(), estilo = LocalLetras.current.detalhe)
             }
         }
@@ -329,7 +329,8 @@ private fun LinhaApp(
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Texto(app.nome)
             Texto(
-                configuracao.temposDe(app.pacote).descricao() + if (limitado?.tempos != null) " (próprios)" else "",
+                configuracao.temposDe(app.pacote).descricao() +
+                    if (limitado?.tempos != null) " (config. própria)" else " (config. global)",
                 estilo = letras.detalhe,
                 cor = cores.apagado,
             )

@@ -32,9 +32,9 @@ import io.github.gabrielsarmento97.pausa.dominio.Tempos
 fun TelaTemposGerais(gerais: Tempos, aoSalvar: (Tempos) -> Unit, aoCancelar: () -> Unit) {
     val campos = rememberCampos(gerais)
     Formulario(
-        titulo = "Tempos gerais",
+        titulo = "Configuração global",
         tituloEmMaiusculas = true,
-        explicacao = "Valem para todos os apps sem tempos próprios.",
+        explicacao = "Vale para todos os apps sem configuração própria.",
         podeSalvar = campos.tempos != null,
         aoSalvar = { campos.tempos?.let(aoSalvar) },
         aoCancelar = aoCancelar,
@@ -78,7 +78,7 @@ fun TelaTemposDoApp(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Texto("Usar tempos gerais")
+                Texto("Usar configuração global")
                 Texto(gerais.descricao(), estilo = LocalLetras.current.detalhe, cor = LocalCores.current.apagado)
             }
             Chave(ligada = usarGerais, aoMudar = null)
