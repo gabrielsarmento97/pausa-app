@@ -108,7 +108,8 @@ fun Numero(texto: String, leitura: String, modifier: Modifier = Modifier, cor: C
 
 /** Retângulo liso deslocado para baixo e para a direita, sem desfoque nem espaço reservado. */
 fun Modifier.sombraDura(cor: Color, deslocamento: Dp, visivel: () -> Boolean = { true }) = drawBehind {
-    if (visivel()) drawRect(cor, Offset(deslocamento.toPx(), deslocamento.toPx()))
+    // Sem o tamanho, o retângulo terminaria na borda da peça e ficaria todo escondido atrás dela.
+    if (visivel()) drawRect(cor, Offset(deslocamento.toPx(), deslocamento.toPx()), size)
 }
 
 /** Ao ser apertada, a peça ocupa o lugar da sombra. A área de toque, que vem antes na cadeia, não se move. */
