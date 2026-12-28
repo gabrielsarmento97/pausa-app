@@ -24,7 +24,7 @@ Android 12 ou mais recente. Testado num Redmi Note 11S com Android 13 e HyperOS 
 
 ## Instalação
 
-1. Copie o `Pausa-v1.0.0.apk` para o celular e abra o arquivo.
+1. Copie o `Pausa-v1.1.0.apk` para o celular e abra o arquivo.
 2. Se o sistema pedir, permita instalar apps dessa origem. O Play Protect pode bloquear a instalação, por não conhecer o app; se
    for preciso desativá-lo, ligue-o de novo logo depois.
 3. Abra o Pausa e siga a tela de permissões até aparecer "Tudo pronto. A proteção está ativa."
