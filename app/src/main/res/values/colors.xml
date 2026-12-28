@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="icone_fundo">#1F5F5B</color>
     <!-- A mesma cor "fundo" de ui/Tema.kt: a janela aparece antes do primeiro desenho da tela. -->
     <color name="fundo_claro">#EDE8DC</color>
     <color name="fundo_escuro">#141310</color>
+    <!-- Igual nos dois temas. -->
+    <color name="icone_fundo">@color/fundo_claro</color>
     <!-- Segue o tema do celular. -->
     <color name="fundo">@color/fundo_claro</color>
 </resources>
