@@ -3,12 +3,15 @@
 App Android que limita qualquer app por sessões de uso, com um intervalo obrigatório entre elas.
 
 1. Você escolhe os apps na lista. Todos começam desligados.
-2. Ao fim do limite de uso (5 minutos por padrão), um pop-up cobre o app e começa o cooldown (15 minutos por padrão).
-3. Abrir o app durante o cooldown mostra o tempo restante e o botão "Sair". Não há "mais 5 minutos".
-4. Terminado o cooldown, o app é liberado para uma nova sessão.
+2. Ao fim do limite de uso (5 minutos por padrão), um pop-up cobre o app e começa a pausa (15 minutos por padrão).
+3. Abrir o app durante a pausa mostra o tempo restante e o botão "Sair". Não há "mais 5 minutos".
+4. Terminada a pausa, o app é liberado para uma nova sessão.
 
-Sair antes do limite pausa a contagem. Ficar fora por um tempo igual ou maior que o cooldown zera a contagem. Os tempos podem
+Sair antes do limite interrompe a contagem. Ficar fora por um tempo igual ou maior que o da pausa zera a contagem. Os tempos podem
 ser mudados para todos os apps ou para um só.
+
+A lista de apps mostra, em tempo real, o uso restante de cada app limitado e quanto falta para o limite se renovar ou para a pausa
+terminar.
 
 Os dados ficam no aparelho. O app não tem contas, anúncios nem estatísticas e não pede acesso à internet.
 
@@ -18,7 +21,7 @@ Android 12 ou mais recente. Testado num Redmi Note 11S com Android 13 e HyperOS 
 
 ## Instalação
 
-1. Copie o `Pausa-v1.0.0.apk` para o celular e abra o arquivo.
+1. Copie o `Pausa-v1.1.0.apk` para o celular e abra o arquivo.
 2. Se o sistema pedir, permita instalar apps dessa origem. O Play Protect pode bloquear a instalação, por não conhecer o app; se
    for preciso desativá-lo, ligue-o de novo logo depois.
 3. Abra o Pausa e siga a tela de permissões até aparecer "Tudo pronto. A proteção está ativa."

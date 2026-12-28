@@ -34,7 +34,6 @@ import io.github.gabrielsarmento97.pausa.dados.AppInstalado
 import io.github.gabrielsarmento97.pausa.dados.AppsInstalados
 import io.github.gabrielsarmento97.pausa.dados.RelogioAndroid
 import io.github.gabrielsarmento97.pausa.dados.Repositorio
-import io.github.gabrielsarmento97.pausa.dominio.Configuracao
 import io.github.gabrielsarmento97.pausa.dominio.Estado
 import io.github.gabrielsarmento97.pausa.dominio.Evento
 import io.github.gabrielsarmento97.pausa.dominio.Motor
@@ -107,7 +106,7 @@ class MainActivity : ComponentActivity() {
             }
             TemaPausa {
                 Surface(Modifier.fillMaxSize()) {
-                    Telas(protecao, verificando, apps, (servico?.estado ?: estadoGravado).configuracao)
+                    Telas(protecao, verificando, apps, servico?.estado ?: estadoGravado)
                 }
             }
         }
@@ -118,8 +117,9 @@ class MainActivity : ComponentActivity() {
         protecao: EstadoProtecao,
         verificando: Boolean,
         apps: List<AppInstalado>?,
-        configuracao: Configuracao,
+        estado: Estado,
     ) {
+        val configuracao = estado.configuracao
         // Pacote do app com a tela de tempos aberta, [GERAIS] ou nulo na tela principal.
         var ajustando by rememberSaveable { mutableStateOf<String?>(null) }
         // Guarda a busca e a posição da lista enquanto a tela de tempos está aberta.
@@ -168,7 +168,8 @@ class MainActivity : ComponentActivity() {
                     protecao = protecao,
                     verificando = verificando,
                     apps = ordenados,
-                    configuracao = configuracao,
+                    estado = estado,
+                    agora = relogio::agora,
                     aoAlternar = { pacote, ligado -> enviar(Evento.Alternar(pacote, ligado)) },
                     aoAbrirPermissoes = { permissoesAbertas = true },
                     aoAbrirGerais = { ajustando = GERAIS },
