@@ -47,6 +47,7 @@ class ServicoPausa : AccessibilityService() {
     private lateinit var repositorio: Repositorio
     private lateinit var relogio: RelogioAndroid
     private lateinit var janelaPopup: JanelaPopup
+    private lateinit var silencio: Silencio
 
     /** Nem toda chamada muda o áudio: com o celular no silencioso, uma ligação tocando não muda (research.md, R5). */
     private var chamadaNoAudio = false
@@ -88,6 +89,7 @@ class ServicoPausa : AccessibilityService() {
             aoSair = ::irParaInicio,
             aoVoltar = { processar(Evento.VoltarAoApp(it)) },
         )
+        silencio = Silencio(this)
         estado = Motor.recuperar(repositorio.lerConfiguracao(), repositorio.lerCiclos(), relogio.agora())
         instancia = this
         Log.i(TAG, "Serviço conectado")
@@ -152,6 +154,7 @@ class ServicoPausa : AccessibilityService() {
         unregisterReceiver(receptor)
         getSystemService(AudioManager::class.java).removeOnModeChangedListener(aoMudarAudio)
         janelaPopup.fechar()
+        silencio.encerrar()
         Log.i(TAG, "Serviço desconectado")
         Avisos.conferir(this)
     }
@@ -177,6 +180,7 @@ class ServicoPausa : AccessibilityService() {
         val emChamada = chamadaNoAudio || chamadaNoTelefone
         val popup = resultado.popup.takeUnless { emChamada }
         janelaPopup.atualizar(popup)
+        silencio.atualizar(popup)
         // O pop-up esconderia a chamada: em vez de cobrir o app, sai dele.
         if (emChamada && resultado.popup != null && !podeSerATelaDaChamada(resultado.popup.pacote)) irParaInicio()
         agendar(popup, resultado.prazoMs)

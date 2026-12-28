@@ -47,7 +47,8 @@ restritas (pode estar no menu de três pontos) e tente de novo. Isso ocorre com 
 ## Limitações
 
 - O Pausa ajuda a conter o impulso, mas não impede que o dono do aparelho o desinstale, force a parada ou retire permissões.
-- Som e vídeo em segundo plano ou em miniatura não são interrompidos nem contados.
+- Com o pop-up "Tempo esgotado" na tela, o som de mídia fica mudo, inclusive a música de outros apps, que pode não voltar sozinha.
+  Fora do pop-up, som e vídeo em segundo plano ou em miniatura não são interrompidos nem contados.
 - Espaços separados e apps duplicados do HyperOS não são cobertos.
 
 ## Compilação
