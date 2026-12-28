@@ -230,6 +230,12 @@ class MainActivity : ComponentActivity() {
         window.setBackgroundDrawable(ColorDrawable(Cores.de(escuro).fundo.toArgb()))
     }
 
+    /** O tema é translúcido com o celular no escuro (values-night). Opaca, a tela não mantém a de baixo ativa. */
+    override fun onEnterAnimationComplete() {
+        super.onEnterAnimationComplete()
+        setTranslucent(false)
+    }
+
     override fun onStart() {
         super.onStart()
         // Apps podem ter sido instalados ou removidos com a tela fechada.
