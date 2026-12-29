@@ -22,6 +22,7 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.gabrielsarmento97.pausa.dados.Aparencia
 import io.github.gabrielsarmento97.pausa.dados.AppsInstalados
 import io.github.gabrielsarmento97.pausa.dados.RelogioAndroid
 import io.github.gabrielsarmento97.pausa.dados.Repositorio
@@ -40,12 +41,18 @@ class ServicoPausa : AccessibilityService() {
     private val prazos = Handler(Looper.getMainLooper())
     private val aoVencerPrazo = Runnable { processar(Evento.Prazo) }
     private val aoRelerJanelas = Runnable { lerJanelas() }
+    private val aoLerTela = Runnable {
+        leituraPendente = false
+        lerTela()
+    }
+    private var leituraPendente = false
     private var releituras = 0
 
     private lateinit var apps: AppsInstalados
     private lateinit var repositorio: Repositorio
     private lateinit var relogio: RelogioAndroid
     private lateinit var janelaPopup: JanelaPopup
+    private lateinit var silencio: Silencio
 
     /** Nem toda chamada muda o áudio: com o celular no silencioso, uma ligação tocando não muda (research.md, R5). */
     private var chamadaNoAudio = false
@@ -79,12 +86,15 @@ class ServicoPausa : AccessibilityService() {
         repositorio = Repositorio(this)
         relogio = RelogioAndroid(this)
         apps = AppsInstalados(this)
+        // Antes do primeiro pop-up, que pode aparecer sem as telas terem sido abertas.
+        Aparencia.carregar(this)
         janelaPopup = JanelaPopup(
             contexto = this,
             nomeDoApp = apps::nome,
             aoSair = ::irParaInicio,
             aoVoltar = { processar(Evento.VoltarAoApp(it)) },
         )
+        silencio = Silencio(this)
         estado = Motor.recuperar(repositorio.lerConfiguracao(), repositorio.lerCiclos(), relogio.agora())
         instancia = this
         Log.i(TAG, "Serviço conectado")
@@ -121,7 +131,13 @@ class ServicoPausa : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (instancia !== this) return
-        lerTela()
+        if (!janelaPopup.visivel) {
+            lerTela()
+        } else if (!leituraPendente) {
+            // Uma leitura só para os vários avisos que chegam com o pop-up, que atrasariam o desenho dele.
+            leituraPendente = true
+            prazos.post(aoLerTela)
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -146,9 +162,11 @@ class ServicoPausa : AccessibilityService() {
         processar(Evento.Desligando)
         instancia = null
         prazos.removeCallbacksAndMessages(null)
+        leituraPendente = false
         unregisterReceiver(receptor)
         getSystemService(AudioManager::class.java).removeOnModeChangedListener(aoMudarAudio)
         janelaPopup.fechar()
+        silencio.encerrar()
         Log.i(TAG, "Serviço desconectado")
         Avisos.conferir(this)
     }
@@ -173,6 +191,8 @@ class ServicoPausa : AccessibilityService() {
         gravar(anterior, imediato = evento == Evento.Desligando)
         val emChamada = chamadaNoAudio || chamadaNoTelefone
         val popup = resultado.popup.takeUnless { emChamada }
+        // Antes do pop-up, para o som sumir o quanto antes.
+        silencio.atualizar(popup)
         janelaPopup.atualizar(popup)
         // O pop-up esconderia a chamada: em vez de cobrir o app, sai dele.
         if (emChamada && resultado.popup != null && !podeSerATelaDaChamada(resultado.popup.pacote)) irParaInicio()

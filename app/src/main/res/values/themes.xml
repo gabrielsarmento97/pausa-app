@@ -1,4 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Pausa" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Pausa" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:windowSplashScreenBackground">@color/fundo</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+
+    <!--
+        Da tela de abertura, quando há uma escolha de tema. Ficam só nesta pasta, para não dependerem do tema do celular.
+        O sistema guarda o nome deles: não pode mudar entre versões.
+    -->
+    <style name="Theme.Pausa.Claro" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fundo_claro</item>
+        <item name="android:windowSplashScreenBackground">@color/fundo_claro</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+    <style name="Theme.Pausa.Escuro" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fundo_escuro</item>
+        <item name="android:windowSplashScreenBackground">@color/fundo_escuro</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
 </resources>

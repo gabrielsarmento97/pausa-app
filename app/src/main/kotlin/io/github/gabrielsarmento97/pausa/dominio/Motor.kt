@@ -71,17 +71,44 @@ object Motor {
      * O que mostrar de um app em [agora], pelas mesmas regras do bloqueio. Nula se ele não estiver limitado. Só consulta:
      * o avanço do ciclo é descartado, porque o estado recebido pode estar defasado, mas só um evento o muda.
      */
-    fun situacao(estado: Estado, pacote: String, agora: Momento): Situacao? {
+    fun situacao(estado: Estado, pacote: String, agora: Momento): Situacao? =
+        situacaoAtual(avancar(estado, agora), pacote, agora)
+
+    /** Quanto esperar até mudar o texto de algum dos [pacotes], de 1 a 1000 ms. Nulo se nenhum tempo corre. */
+    fun proximaMudancaMs(estado: Estado, pacotes: Collection<String>, agora: Momento): Long? {
         val atual = avancar(estado, agora)
+        return pacotes.mapNotNull { situacaoAtual(atual, it, agora)?.correndoMs }.minOfOrNull(::ateMudarSegundo)
+    }
+
+    /**
+     * O app em cooldown com menos tempo até a liberação; em empate, o primeiro dos [pacotes]. Compara milissegundos:
+     * pelos segundos mostrados, dois apps quase empatados se alternariam.
+     */
+    fun proximaLiberacao(estado: Estado, pacotes: Collection<String>, agora: Momento): Destaque? {
+        val atual = avancar(estado, agora)
+        return pacotes
+            .mapNotNull { pacote ->
+                (situacaoAtual(atual, pacote, agora) as? Situacao.EmCooldown)
+                    ?.let { Destaque(pacote, it.liberaEmMs, it.totalMs) }
+            }
+            .minByOrNull { it.restanteMs }
+    }
+
+    /** [atual] já precisa estar avançado até [agora]. */
+    private fun situacaoAtual(atual: Estado, pacote: String, agora: Momento): Situacao? {
         if (!atual.limitado(pacote)) return null
         return when (val ciclo = atual.ciclos[pacote]) {
             null, is Ciclo.Liberado -> Situacao.SemUso(atual.configuracao.temposDe(pacote).limiteMs)
-            is Ciclo.EmUso -> Situacao.EmUso(ciclo.tempos.limiteMs - ciclo.usadoEm(agora))
+            is Ciclo.EmUso -> Situacao.EmUso(
+                restanteMs = ciclo.tempos.limiteMs - ciclo.usadoEm(agora),
+                limiteMs = ciclo.tempos.limiteMs,
+            )
             is Ciclo.Pausado -> Situacao.Pausado(
                 restanteMs = ciclo.tempos.limiteMs - ciclo.usadoMs,
                 zeraEmMs = ciclo.tempos.cooldownMs - ciclo.ausenteEm(agora),
+                limiteMs = ciclo.tempos.limiteMs,
             )
-            is Ciclo.EmCooldown -> Situacao.EmCooldown(ciclo.restanteEm(agora))
+            is Ciclo.EmCooldown -> Situacao.EmCooldown(ciclo.restanteEm(agora), totalMs = ciclo.tempos.cooldownMs)
         }
     }
 

@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Pausa" parent="android:Theme.Material.NoActionBar" />
+    <!--
+        Com o celular no escuro, o HyperOS escurece qualquer tela de abertura clara, e nada no app o impede. Translúcido,
+        o sistema não cria a tela de abertura: a tela inicial segue à vista até o primeiro quadro do app, já no tema certo.
+        MainActivity volta a ser opaca depois de entrar.
+    -->
+    <style name="Theme.Pausa" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:windowSplashScreenBackground">@color/fundo</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
 </resources>

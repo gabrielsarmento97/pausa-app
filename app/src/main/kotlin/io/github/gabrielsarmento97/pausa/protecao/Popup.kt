@@ -6,15 +6,13 @@ import android.view.Gravity
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,9 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -36,7 +31,15 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.gabrielsarmento97.pausa.dominio.Popup
 import io.github.gabrielsarmento97.pausa.dominio.descreverRestante
 import io.github.gabrielsarmento97.pausa.dominio.formatarRestante
+import io.github.gabrielsarmento97.pausa.ui.BotaoPrincipal
+import io.github.gabrielsarmento97.pausa.ui.BotaoSecundario
+import io.github.gabrielsarmento97.pausa.ui.Cartao
+import io.github.gabrielsarmento97.pausa.ui.Etiqueta
+import io.github.gabrielsarmento97.pausa.ui.LocalCores
+import io.github.gabrielsarmento97.pausa.ui.LocalLetras
+import io.github.gabrielsarmento97.pausa.ui.Numero
 import io.github.gabrielsarmento97.pausa.ui.TemaPausa
+import io.github.gabrielsarmento97.pausa.ui.Texto
 
 /** Janela que cobre os apps. Usar só na thread principal. */
 class JanelaPopup(
@@ -50,6 +53,7 @@ class JanelaPopup(
     private val janelas = contexto.getSystemService(WindowManager::class.java)
     private var conteudo by mutableStateOf<Conteudo?>(null)
     private var aberta: Pair<ComposeView, Dono>? = null
+    val visivel get() = aberta != null
 
     fun atualizar(popup: Popup?) {
         if (popup == null) {
@@ -72,6 +76,8 @@ class JanelaPopup(
     private fun abrir() {
         val dono = Dono()
         val tela = ComposeView(contexto).apply {
+            // Sem isto, o sistema poderia escurecer por conta própria as cores do tema claro.
+            isForceDarkAllowed = false
             setViewTreeLifecycleOwner(dono)
             setViewTreeSavedStateRegistryOwner(dono)
             setContent { TemaPausa { conteudo?.let { ConteudoPopup(it.nome, it.popup, aoSair, aoVoltar) } } }
@@ -130,29 +136,35 @@ class JanelaPopup(
 
 @Composable
 private fun ConteudoPopup(nome: String, popup: Popup, aoSair: () -> Unit, aoVoltar: (String) -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(nome, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            when (popup) {
-                is Popup.Cooldown -> {
-                    Text("Tempo esgotado", style = MaterialTheme.typography.headlineMedium)
-                    Text(
-                        formatarRestante(popup.restanteMs),
-                        Modifier.clearAndSetSemantics { text = AnnotatedString(descreverRestante(popup.restanteMs)) },
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.displayLarge,
-                    )
-                    Button(onClick = aoSair) { Text("Sair") }
+    val cores = LocalCores.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(cores.fundo)
+            // Centraliza enquanto couber e rola quando não couber: tela deitada ou fonte grande.
+            .verticalScroll(rememberScrollState())
+            .padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Texto(nome, estilo = LocalLetras.current.tituloTela, alinhamento = TextAlign.Center)
+        when (popup) {
+            is Popup.Cooldown -> {
+                Etiqueta(
+                    "Tempo esgotado",
+                    cor = cores.terracota,
+                    corTexto = cores.sobreTerracota,
+                    inclinacao = -3f,
+                )
+                Cartao(Modifier.padding(bottom = 8.dp), cor = cores.areia) {
+                    Numero(formatarRestante(popup.restanteMs), descreverRestante(popup.restanteMs))
                 }
-                is Popup.Liberado -> {
-                    Text("Liberado", style = MaterialTheme.typography.headlineMedium)
-                    Button(onClick = { aoVoltar(popup.pacote) }) { Text("Voltar ao app") }
-                    OutlinedButton(onClick = aoSair) { Text("Sair") }
-                }
+                BotaoPrincipal("Sair", aoSair)
+            }
+            is Popup.Liberado -> {
+                Etiqueta("Liberado", cor = cores.verde, corTexto = cores.contraste, inclinacao = -3f)
+                BotaoPrincipal("Voltar ao app", { aoVoltar(popup.pacote) })
+                BotaoSecundario("Sair", aoSair)
             }
         }
     }

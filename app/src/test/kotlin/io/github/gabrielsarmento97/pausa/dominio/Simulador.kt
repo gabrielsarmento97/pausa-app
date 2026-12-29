@@ -30,6 +30,11 @@ class Simulador(
 
     fun situacao(pacote: String) = Motor.situacao(estado, pacote, agora)
 
+    fun proximaMudancaMs(vararg pacotes: String) = Motor.proximaMudancaMs(estado, pacotes.toList(), agora)
+
+    /** [pacotes] são os apps instalados, na ordem da lista. */
+    fun proximaLiberacao(vararg pacotes: String) = Motor.proximaLiberacao(estado, pacotes.toList(), agora)
+
     fun evento(evento: Evento) {
         resultado = Motor.processar(estado, evento, agora)
     }
