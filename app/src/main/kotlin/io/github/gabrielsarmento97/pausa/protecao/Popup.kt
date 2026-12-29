@@ -53,6 +53,7 @@ class JanelaPopup(
     private val janelas = contexto.getSystemService(WindowManager::class.java)
     private var conteudo by mutableStateOf<Conteudo?>(null)
     private var aberta: Pair<ComposeView, Dono>? = null
+    val visivel get() = aberta != null
 
     fun atualizar(popup: Popup?) {
         if (popup == null) {

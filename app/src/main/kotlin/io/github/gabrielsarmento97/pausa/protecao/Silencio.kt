@@ -7,10 +7,12 @@ import android.media.AudioManager
 import android.util.Log
 import androidx.core.content.edit
 import io.github.gabrielsarmento97.pausa.dominio.Popup
+import java.util.concurrent.Executors
 
 /**
  * Cala o app coberto pelo pop-up, que para o sistema continua na frente e por isso segue tocando. Atinge também a música
- * de outro app, pois o sistema não informa quem está tocando. Usar só na thread principal.
+ * de outro app, pois o sistema não informa quem está tocando. Usar só na thread principal: o trabalho vai para outra, pois
+ * o sistema leva mais de 100 ms para responder, o que atrasaria o pop-up.
  */
 class Silencio(contexto: Context) {
     private val audio = contexto.getSystemService(AudioManager::class.java)
@@ -30,7 +32,7 @@ class Silencio(contexto: Context) {
 
     init {
         // O processo pode ter caído com o pop-up aberto.
-        devolverSom()
+        fila.execute { devolverSom() }
     }
 
     /** Age uma vez por app coberto, e não a cada segundo: se o usuário aumentar o volume, vale a vontade dele. */
@@ -40,16 +42,20 @@ class Silencio(contexto: Context) {
         } else if (popup is Popup.Cooldown && popup.pacote != silenciado) {
             silenciado = popup.pacote
             // O foco faz pausar os apps que o respeitam; o mudo vale para os que o ignoram, como o rednote.
-            audio.requestAudioFocus(pedido)
-            tirarSom()
+            fila.execute {
+                tirarSom()
+                audio.requestAudioFocus(pedido)
+            }
         }
     }
 
     fun encerrar() {
         if (silenciado == null) return
         silenciado = null
-        devolverSom()
-        audio.abandonAudioFocusRequest(pedido)
+        fila.execute {
+            devolverSom()
+            audio.abandonAudioFocusRequest(pedido)
+        }
     }
 
     private fun tirarSom() {
@@ -76,5 +82,8 @@ class Silencio(contexto: Context) {
 
     private companion object {
         const val MUDO = "mudoPeloPausa"
+
+        /** Uma só para o processo, para a ordem valer mesmo se o serviço for recriado. */
+        val fila = Executors.newSingleThreadExecutor()
     }
 }
