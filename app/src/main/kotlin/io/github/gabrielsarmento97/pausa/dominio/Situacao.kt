@@ -5,22 +5,43 @@ sealed interface Situacao {
     /** O tempo que diminui sozinho nesta situação. Nulo quando nada muda até o próximo evento. */
     val correndoMs: Long?
 
+    /** Quanto do limite já foi usado, de 0 a 1, para a barra. */
+    val parteUsada: Float
+
     data class SemUso(val restanteMs: Long) : Situacao {
         override val correndoMs get() = null
+        override val parteUsada get() = 0f
     }
 
-    data class EmUso(val restanteMs: Long) : Situacao {
+    /** [limiteMs] é o do início do ciclo, e não o configurado agora. */
+    data class EmUso(val restanteMs: Long, val limiteMs: Long) : Situacao {
         override val correndoMs get() = restanteMs
+        override val parteUsada get() = usada(restanteMs, limiteMs)
     }
 
     /** Usado em parte e fora da tela: o limite inteiro volta em [zeraEmMs]. */
-    data class Pausado(val restanteMs: Long, val zeraEmMs: Long) : Situacao {
+    data class Pausado(val restanteMs: Long, val zeraEmMs: Long, val limiteMs: Long) : Situacao {
         override val correndoMs get() = zeraEmMs
+        override val parteUsada get() = usada(restanteMs, limiteMs)
     }
 
-    data class EmCooldown(val liberaEmMs: Long) : Situacao {
+    /** [totalMs] é o cooldown do início do ciclo. */
+    data class EmCooldown(val liberaEmMs: Long, val totalMs: Long) : Situacao {
         override val correndoMs get() = liberaEmMs
+        override val parteUsada get() = 1f
     }
+}
+
+private fun usada(restanteMs: Long, limiteMs: Long) =
+    ((limiteMs - restanteMs).toFloat() / limiteMs).coerceIn(0f, 1f)
+
+/** O cooldown mais perto do fim. É calculado por [Motor.proximaLiberacao] e nunca guardado. */
+data class Destaque(val pacote: String, val restanteMs: Long, val totalMs: Long) {
+    /** Descontado do restante como ele é mostrado, para os dois sempre somarem o total. */
+    val passadoMs get() = (totalMs - segundosMostrados(restanteMs) * 1000).coerceAtLeast(0)
+
+    /** Quanto do cooldown já passou, de 0 a 1, para a barra. */
+    val fracao get() = (passadoMs.toFloat() / totalMs).coerceIn(0f, 1f)
 }
 
 /** Com as unidades, para não parecer hora do relógio. */
@@ -42,9 +63,12 @@ fun descreverRestante(ms: Long): String {
     }
 }
 
-/** Horas, minutos e segundos. Arredonda para cima, para só chegar a zero quando o tempo de fato terminar. */
+/** Arredonda para cima, para só chegar a zero quando o tempo de fato terminar. */
+fun segundosMostrados(ms: Long): Long = (ms + 999) / 1000
+
+/** Horas, minutos e segundos. */
 private fun partes(ms: Long): Triple<Long, Long, Long> {
-    val total = (ms + 999) / 1000
+    val total = segundosMostrados(ms)
     return Triple(total / 3600, total / 60 % 60, total % 60)
 }
 

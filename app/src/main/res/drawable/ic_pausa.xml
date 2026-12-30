@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- O "//" do título, na cor "terracota" de ui/Tema.kt, mais grosso e menos inclinado para ser lido como pausa. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M42,36h6a2,2 0 0 1 2,2v32a2,2 0 0 1 -2,2h-6a2,2 0 0 1 -2,-2v-32a2,2 0 0 1 2,-2z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M60,36h6a2,2 0 0 1 2,2v32a2,2 0 0 1 -2,2h-6a2,2 0 0 1 -2,-2v-32a2,2 0 0 1 2,-2z" />
+        android:fillColor="#B95835"
+        android:pathData="M44.8,36H55.2L46.2,72H35.8zM61.8,36H72.2L63.2,72H52.8z" />
 </vector>

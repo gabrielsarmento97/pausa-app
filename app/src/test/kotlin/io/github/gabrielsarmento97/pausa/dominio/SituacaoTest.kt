@@ -77,10 +77,10 @@ class SituacaoTest {
     fun `em uso o restante diminui`() {
         s.mostrar(A)
         s.usar(3 * MINUTO)
-        assertEquals(Situacao.EmUso(2 * MINUTO), s.situacao(A))
+        assertEquals(Situacao.EmUso(2 * MINUTO, limiteMs = 5 * MINUTO), s.situacao(A))
 
         s.passar(1 * SEGUNDO)
-        assertEquals(Situacao.EmUso(2 * MINUTO - 1 * SEGUNDO), s.situacao(A))
+        assertEquals(Situacao.EmUso(2 * MINUTO - 1 * SEGUNDO, limiteMs = 5 * MINUTO), s.situacao(A))
         assertEquals(2 * MINUTO - 1 * SEGUNDO, s.situacao(A)!!.correndoMs)
     }
 
@@ -89,7 +89,7 @@ class SituacaoTest {
         usarESair(3 * MINUTO)
         s.passar(4 * MINUTO)
 
-        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 11 * MINUTO), s.situacao(A))
+        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 11 * MINUTO, limiteMs = 5 * MINUTO), s.situacao(A))
         assertEquals(11 * MINUTO, s.situacao(A)!!.correndoMs)
     }
 
@@ -98,7 +98,7 @@ class SituacaoTest {
         esgotarESair()
         s.passar(6 * MINUTO)
 
-        assertEquals(Situacao.EmCooldown(9 * MINUTO), s.situacao(A))
+        assertEquals(Situacao.EmCooldown(9 * MINUTO, totalMs = 15 * MINUTO), s.situacao(A))
         assertEquals(9 * MINUTO, s.situacao(A)!!.correndoMs)
     }
 
@@ -120,8 +120,8 @@ class SituacaoTest {
         dois.usar(5 * MINUTO)
         dois.mostrar(INICIO)
 
-        assertEquals(Situacao.EmCooldown(10 * MINUTO), dois.situacao(A))
-        assertEquals(Situacao.EmCooldown(15 * MINUTO), dois.situacao(B))
+        assertEquals(Situacao.EmCooldown(10 * MINUTO, totalMs = 15 * MINUTO), dois.situacao(A))
+        assertEquals(Situacao.EmCooldown(15 * MINUTO, totalMs = 15 * MINUTO), dois.situacao(B))
     }
 
     // Limites exatos, sem nenhum evento no meio
@@ -130,17 +130,17 @@ class SituacaoTest {
     fun `fim do limite vira cooldown inteiro`() {
         s.mostrar(A)
         s.passar(5 * MINUTO - 1)
-        assertEquals(Situacao.EmUso(1), s.situacao(A))
+        assertEquals(Situacao.EmUso(1, limiteMs = 5 * MINUTO), s.situacao(A))
 
         s.passar(1)
-        assertEquals(Situacao.EmCooldown(15 * MINUTO), s.situacao(A))
+        assertEquals(Situacao.EmCooldown(15 * MINUTO, totalMs = 15 * MINUTO), s.situacao(A))
     }
 
     @Test
     fun `fim da ausencia devolve o limite inteiro`() {
         usarESair(3 * MINUTO)
         s.passar(15 * MINUTO - 1)
-        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 1), s.situacao(A))
+        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 1, limiteMs = 5 * MINUTO), s.situacao(A))
 
         s.passar(1)
         assertEquals(Situacao.SemUso(5 * MINUTO), s.situacao(A))
@@ -150,7 +150,7 @@ class SituacaoTest {
     fun `fim do cooldown devolve o limite inteiro`() {
         esgotarESair()
         s.passar(15 * MINUTO - 1)
-        assertEquals(Situacao.EmCooldown(1), s.situacao(A))
+        assertEquals(Situacao.EmCooldown(1, totalMs = 15 * MINUTO), s.situacao(A))
 
         s.passar(1)
         assertEquals(Situacao.SemUso(5 * MINUTO), s.situacao(A))
@@ -162,7 +162,7 @@ class SituacaoTest {
     fun `tempos alterados com o app pausado so valem no proximo ciclo`() {
         usarESair(3 * MINUTO)
         s.evento(Evento.DefinirGerais(Tempos(limiteMin = 10, cooldownMin = 20)))
-        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 15 * MINUTO), s.situacao(A))
+        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 15 * MINUTO, limiteMs = 5 * MINUTO), s.situacao(A))
 
         s.passar(15 * MINUTO)
         assertEquals(Situacao.SemUso(10 * MINUTO), s.situacao(A))
@@ -173,7 +173,7 @@ class SituacaoTest {
         esgotarESair()
         s.evento(Evento.DefinirProprios(A, Tempos(limiteMin = 10, cooldownMin = 1)))
         s.passar(6 * MINUTO)
-        assertEquals(Situacao.EmCooldown(9 * MINUTO), s.situacao(A))
+        assertEquals(Situacao.EmCooldown(9 * MINUTO, totalMs = 15 * MINUTO), s.situacao(A))
 
         s.passar(9 * MINUTO)
         assertEquals(Situacao.SemUso(10 * MINUTO), s.situacao(A))
@@ -184,7 +184,7 @@ class SituacaoTest {
         esgotarESair()
         s.evento(Evento.Alternar(A, ligado = false))
         s.passar(15 * MINUTO - 1)
-        assertEquals(Situacao.EmCooldown(1), s.situacao(A))
+        assertEquals(Situacao.EmCooldown(1, totalMs = 15 * MINUTO), s.situacao(A))
 
         // Sem evento: o estado ainda diz ligado, como acontece com o serviço desconectado.
         s.passar(1)
@@ -200,7 +200,7 @@ class SituacaoTest {
 
         s.passar(4 * MINUTO)
         s.evento(Evento.Alternar(A, ligado = true))
-        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 11 * MINUTO), s.situacao(A))
+        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 11 * MINUTO, limiteMs = 5 * MINUTO), s.situacao(A))
     }
 
     @Test
@@ -219,7 +219,10 @@ class SituacaoTest {
         s.passar(4 * MINUTO)
         usarESair(10 * SEGUNDO)
 
-        assertEquals(Situacao.Pausado(2 * MINUTO - 10 * SEGUNDO, zeraEmMs = 15 * MINUTO), s.situacao(A))
+        assertEquals(
+            Situacao.Pausado(2 * MINUTO - 10 * SEGUNDO, zeraEmMs = 15 * MINUTO, limiteMs = 5 * MINUTO),
+            s.situacao(A),
+        )
     }
 
     @Test
@@ -229,7 +232,7 @@ class SituacaoTest {
         s.evento(Evento.Tela(ativa = false))
         s.passar(4 * MINUTO)
 
-        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 11 * MINUTO), s.situacao(A))
+        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 11 * MINUTO, limiteMs = 5 * MINUTO), s.situacao(A))
     }
 
     @Test
@@ -244,15 +247,15 @@ class SituacaoTest {
         dois.evento(Evento.Tela(ativa = false))
         dois.passar(3 * MINUTO)
 
-        assertEquals(Situacao.EmCooldown(8 * MINUTO), dois.situacao(A))
-        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 11 * MINUTO), dois.situacao(B))
+        assertEquals(Situacao.EmCooldown(8 * MINUTO, totalMs = 15 * MINUTO), dois.situacao(A))
+        assertEquals(Situacao.Pausado(2 * MINUTO, zeraEmMs = 11 * MINUTO, limiteMs = 5 * MINUTO), dois.situacao(B))
     }
 
     // Queda e reinício
 
     /** A lista e o pop-up precisam mostrar o mesmo tempo (FR-012). */
     private fun conferirComPopup(esperadoMs: Long) {
-        assertEquals(Situacao.EmCooldown(esperadoMs), s.situacao(A))
+        assertEquals(Situacao.EmCooldown(esperadoMs, totalMs = 15 * MINUTO), s.situacao(A))
         s.mostrar(A)
         assertEquals(Popup.Cooldown(A, esperadoMs), s.popup)
     }
@@ -288,7 +291,100 @@ class SituacaoTest {
         s.usar(2 * MINUTO + 9 * SEGUNDO)
         s.derrubar(foraMs = 2 * SEGUNDO)
 
-        assertEquals(Situacao.Pausado(3 * MINUTO, zeraEmMs = 15 * MINUTO - 11 * SEGUNDO), s.situacao(A))
+        assertEquals(
+            Situacao.Pausado(3 * MINUTO, zeraEmMs = 15 * MINUTO - 11 * SEGUNDO, limiteMs = 5 * MINUTO),
+            s.situacao(A),
+        )
+    }
+
+    // Parte usada, mostrada na barra
+
+    private fun conferirParteUsada(esperada: Float) = assertEquals(esperada, s.situacao(A)!!.parteUsada, 0.0001f)
+
+    @Test
+    fun `parte usada e zero sem uso e cheia em cooldown`() {
+        conferirParteUsada(0f)
+
+        esgotarESair()
+        conferirParteUsada(1f)
+        s.passar(6 * MINUTO)
+        conferirParteUsada(1f)
+
+        s.passar(9 * MINUTO)
+        conferirParteUsada(0f)
+    }
+
+    @Test
+    fun `parte usada cresce em uso e para com o app pausado`() {
+        s.mostrar(A)
+        s.usar(2 * MINUTO)
+        conferirParteUsada(0.4f)
+        s.passar(1 * MINUTO)
+        conferirParteUsada(0.6f)
+
+        s.mostrar(INICIO)
+        s.passar(4 * MINUTO)
+        conferirParteUsada(0.6f)
+    }
+
+    @Test
+    fun `tempos alterados no meio do ciclo nao mexem na parte usada`() {
+        s.mostrar(A)
+        s.usar(3 * MINUTO)
+        s.evento(Evento.DefinirGerais(Tempos(limiteMin = 10, cooldownMin = 20)))
+        conferirParteUsada(0.6f)
+
+        s.mostrar(INICIO)
+        conferirParteUsada(0.6f)
+        s.evento(Evento.DefinirGerais(Tempos(limiteMin = 1, cooldownMin = 20)))
+        conferirParteUsada(0.6f)
+
+        s.passar(15 * MINUTO)
+        conferirParteUsada(0f)
+    }
+
+    // Espera do relógio da tela
+
+    @Test
+    fun `sem nada correndo nao ha proxima mudanca`() {
+        assertNull(s.proximaMudancaMs())
+        assertNull(s.proximaMudancaMs(A, B))
+    }
+
+    @Test
+    fun `proxima mudanca e a menor entre os apps pedidos`() {
+        val dois = Simulador(A, B)
+        dois.mostrar(A)
+        dois.usar(5 * MINUTO)
+        dois.mostrar(B)
+        dois.usar(3 * MINUTO + 300)
+        dois.mostrar(INICIO)
+        // Faltam 11m 59,7s para A e 15m para B.
+        assertEquals(700L, dois.proximaMudancaMs(A, B))
+        assertEquals(700L, dois.proximaMudancaMs(B, A))
+        assertEquals(1000L, dois.proximaMudancaMs(B))
+
+        dois.passar(700)
+        assertEquals(300L, dois.proximaMudancaMs(A, B))
+    }
+
+    @Test
+    fun `proxima mudanca fica entre 1 e 1000 ms ate tudo parar`() {
+        val dois = Simulador(A, B)
+        dois.mostrar(A)
+        dois.usar(5 * MINUTO)
+        dois.mostrar(B)
+        dois.usar(1 * MINUTO + 1)
+        dois.mostrar(INICIO)
+
+        var total = 0L
+        while (true) {
+            val espera = dois.proximaMudancaMs(A, B) ?: break
+            assertTrue("Espera de $espera ms", espera in 1..1000)
+            dois.passar(espera)
+            total += espera
+        }
+        assertEquals(15 * MINUTO, total)
     }
 
     // Consultar não muda nada (FR-013)
